@@ -10,6 +10,35 @@ LunarLink is a BepInEx (IL2CPP) plugin for **Moon Sweepers**. It does two things
 
 An in-game window (**F9**) shows the hot plugins, turns normal BepInEx plugins on or off, and lists every endpoint.
 
+## The pieces
+
+```mermaid
+flowchart LR
+  you["Your script,<br/>browser or tool"] -- "HTTP on :8765" --> core
+  subgraph game["Moon Sweepers, with BepInEx"]
+    core["LunarLink core<br/>server · frame pump · route table · hot loader"]
+    core --> api["LunarLink.Api<br/>the endpoints"]
+    core --> perf["LunarLink.Perf<br/>measuring, fps fixes"]
+    core --> win["LunarLink.Window<br/>the F9 window"]
+    core --> mine["Your hot plugins<br/>BepInEx/hot/"]
+    api --> world[("The game: world,<br/>buildings, robots")]
+    perf --> world
+    mine --> world
+  end
+```
+
+The core loads once, at game start. Everything to its right is a hot plugin: it reloads in place while you play.
+
+## Your first five minutes
+
+1. **Install it** with the game closed: `./build.sh --install` ([[Installing]]).
+2. **Start the game and load a moon.** LunarLink waits until the loading screen is gone.
+3. **Ask it something:** `curl -s 127.0.0.1:8765/status` answers with the build and what's loaded.
+4. **Open `http://127.0.0.1:8765/help.html`** in a browser: every endpoint there is right now, searchable.
+5. **Press F9** in the game: the hot plugins, your normal BepInEx plugins and the same endpoint list.
+6. **Want to build or remove things?** Create the `allow-writes` file ([[Settings]]), then try
+   `POST /structures/check` before `POST /structures/create`.
+
 ## Start here
 
 | If you want to | Read |

@@ -18,6 +18,15 @@ Look at `BepInEx/plugins/LunarLink/requests.log` first. Every request is written
 watcher thread writes **`MAIN THREAD STUCK`** with the last 400 steps when no frame has finished for 3 s. A request
 that started and never finished is where it hung; no request at all means the freeze was the game's own.
 
+```mermaid
+flowchart TD
+  F[The game froze] --> L{"requests.log has<br/>MAIN THREAD STUCK?"}
+  L -- yes --> Q{"Its last request started<br/>and never finished?"}
+  Q -- yes --> R["That request hung the game:<br/>report it with the 400 steps"]
+  Q -- no --> G["The game's own freeze:<br/>look in Player.log"]
+  L -- no --> S["Frames still finish: it's slow, not stuck.<br/>Measure with /perf (Performance Tools)"]
+```
+
 Common causes:
 
 - **Removing many structures at once.** The game's removal costs 100-130 ms straight after another; remove one at a time

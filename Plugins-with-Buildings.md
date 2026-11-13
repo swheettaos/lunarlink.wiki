@@ -39,6 +39,26 @@ live machine for the new copy's, from the same data:
 The live list, the hand-back and the immediate refresh are inside `MoonFramework.Internal` (`Machines.live`,
 `Machines.Restore`, `Machines.Sync`, `Intake.Refresh`), reached by reflection.
 
+```mermaid
+sequenceDiagram
+  participant L as Hot loader
+  participant Old as Old copy
+  participant MF as MoonFramework
+  participant New as New copy
+  Note over L,MF: game start, once: Boot() registers the buildings
+  L->>Old: Stop()
+  loop each live machine of your buildings
+    Old->>MF: OnSave() and OnStop(), take it off Machines.live
+    Old->>MF: Machines.Restore(building id, its Data)
+  end
+  Old->>MF: take out its crew handlers, Intake.Reset
+  L->>New: Start(state)
+  New->>MF: Spec.Machine = this copy's factory
+  New->>MF: Machines.Sync, Intake.Refresh
+  MF->>New: a new machine per building, from its saved Data
+  MF->>New: OnView: redraw on the building
+```
+
 ## Other things to undo in `Stop()`
 
 - **Crew messages**: `Crew.On` has no remove call. Take your handlers out of MoonFramework's handler lists (those whose

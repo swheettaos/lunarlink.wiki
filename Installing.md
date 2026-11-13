@@ -20,6 +20,13 @@ The project builds against the game's own DLLs. By default it looks for the game
 `~/.local/share/Steam/steamapps/common/Moon Sweepers`; set `MOON_GAME_DIR` if yours is elsewhere. The SDK is expected
 in `~/.dotnet` (or on your `PATH`).
 
+```mermaid
+flowchart LR
+  repo["the lunarlink repo"] -- "./build.sh --install<br/>(game closed)" --> core["BepInEx/plugins/LunarLink/<br/>LunarLink.dll · installed-version"]
+  repo -- "./build.sh --install" --> hot["BepInEx/hot/<br/>LunarLink.Api · .Perf · .Window"]
+  repo -- "./build.sh --hot Api<br/>(game running)" --> hot
+```
+
 `build.sh --install` puts:
 
 | What | Where |

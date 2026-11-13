@@ -13,6 +13,28 @@ LunarLink answers HTTP on `http://127.0.0.1:8765/` (see [[Settings]] to change t
 Reports that don't fit (`GET /production`, `/base/health`, `/terrain`) are `GET`; actions that don't fit (`POST
 /message`, `/clean`, `/builder/aim`) are `POST`.
 
+Every request goes through the same checks, in this order:
+
+```mermaid
+flowchart TD
+  A[A request] --> B{From another machine?}
+  B -- yes --> K{Right access key?}
+  K -- no --> E403["403"]
+  K -- yes --> W
+  B -- no --> W{Moon loaded?}
+  W -- "no, and not /status, /hot/*, /plugins/*" --> NW["no world loaded yet"]
+  W -- yes --> R{An endpoint has this path?}
+  R -- yes --> M{Right method?}
+  M -- no --> UP["use POST for ..."]
+  M -- yes --> WR{Does it change the game?}
+  WR -- "yes, and no allow-writes" --> ND["writes disabled"]
+  WR -- "no, or allowed" --> OK["The answer"]
+  R -- no --> PL{A POST without allow-writes?}
+  PL -- yes --> ND
+  PL -- no --> HP["Hot plugins, then normal plugins<br/>(their HandleHttp)"]
+  HP --> OK2["Their answer, or unknown path<br/>with every path there is"]
+```
+
 - **Every change is `POST`** and needs `allow-writes`. A request with the wrong method is refused:
   `{"error":"use POST for /structures/remove"}`.
 - **An unknown path** answers with every path there is.
@@ -51,6 +73,19 @@ post = lambda path, body=None: json.load(urllib.request.urlopen(urllib.request.R
 
 print(get("/status"))
 print(len(get("/structures")), "structures")
+```
+
+## A whole job: build a belt between two points
+
+```bash
+API=127.0.0.1:8765
+# 1. stand near the place (building needs the player within about 22 m)
+curl -s -X POST "$API/player/modify?x=10&y=2001&z=-4"
+# 2. ask first: the answer says whether it fits and what's in the way
+curl -s -X POST $API/belts/check  -d '{"start":[10,2000,-4],"startDir":[1,0,0],"end":[20,2000,-4],"endDir":[1,0,0]}'
+# 3. build it, then look at what's there now
+curl -s -X POST $API/belts/create -d '{"start":[10,2000,-4],"startDir":[1,0,0],"end":[20,2000,-4],"endDir":[1,0,0]}'
+curl -s "$API/belts?x=15&y=2000&z=-4&r=8"
 ```
 
 ## Good to know

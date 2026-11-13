@@ -23,6 +23,22 @@ to the folder stays **off** until you turn it on, so nothing runs just because a
 | `disabled` | Off: not loaded, now or at the next start |
 | `failed` | It didn't load or start; the error says why. Nothing of it runs |
 
+```mermaid
+stateDiagram-v2
+  [*] --> disabled: a new DLL appears
+  [*] --> loaded: game start, it was on
+  disabled --> loaded: Enable, before a moon is loaded
+  disabled --> running: Enable
+  loaded --> running: a moon has loaded
+  running --> running: Reload
+  running --> disabled: Disable
+  loaded --> disabled: Disable
+  disabled --> failed: it didn't load
+  running --> failed: Start or Update threw
+  failed --> running: fix it, then Reload
+  failed --> disabled: Disable
+```
+
 ## Reloading
 
 From the game: [[The F9 Window]] (**Reload** on a row, **Reload changed** for everything with a newer build on disk).
@@ -36,6 +52,16 @@ From a script:
 | `POST /hot/enable?name=` · `/hot/disable?name=` | Turn it on (load and start) or off (stop and unload), and remember it |
 | `POST /hot/rescan` | Pick up DLLs added to or removed from the folder |
 
+The usual loop while writing one:
+
+```mermaid
+flowchart LR
+  edit["Edit the code"] --> build["./build.sh --hot MyPlugin<br/>(or dotnet build + copy)"]
+  build --> reload["LunarLink reloads it<br/>Stop → load → Start(state)"]
+  reload --> try["Try it in the game<br/>or with curl"]
+  try --> edit
+```
+
 From the repo, with the game running: `./build.sh --hot <Name>` builds a module or a sample, copies it in and reloads it.
 
 ## What a reload does
@@ -45,6 +71,27 @@ From the repo, with the game running: `./build.sh --hot <Name>` builds a module 
    copy's endpoints are removed.
 3. The new copy loads (into its own load context, from memory, so the file isn't locked) and its `Start(state)` runs.
 4. If `Start` throws, the plugin is unloaded again and shows as failed; everything else carries on.
+
+```mermaid
+sequenceDiagram
+  participant You as F9 / POST /hot/reload / build.sh --hot
+  participant L as Hot loader
+  participant Old as Old copy
+  participant New as New copy
+  You->>L: reload MyPlugin
+  L->>Old: Stop()
+  Old-->>L: what to keep (a string)
+  L->>L: take out leftover Harmony patches and its endpoints
+  L->>L: unload the old context
+  L->>New: load the DLL on disk into a new context
+  L->>New: Start(what the old copy kept)
+  alt Start throws
+    L->>L: unload it again: "failed"
+  else
+    Note over New: running: Update and LateUpdate every frame
+  end
+  L->>L: drop dead bridges, so older copies can be freed
+```
 
 A reload is usually a few milliseconds; a plugin with many game hooks takes longer (tens to a hundred ms), one short
 hitch.
