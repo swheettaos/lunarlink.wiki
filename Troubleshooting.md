@@ -48,6 +48,20 @@ hangs but still answers.
 | `oldCopiesAlive` growing (`?gc=1`) | Something still points at an old copy (a UI listener, an event): remove it in `Stop()` |
 | `"boot": "restart to boot"` | It registers buildings and was turned on after start-up: restart once |
 
+## Updates
+
+| What the UPDATES tab says | What it means |
+|---|---|
+| **updates off** | The `LunarLink.Update` module isn't running: turn it on in HOT PLUGINS (tick Show LunarLink modules) |
+| **needs a newer core** (a module) | That module was built for a newer LunarLink core than yours: it comes with the next release, which needs one restart |
+| **restart to finish** | A new core is in place: restart the game; it moves the new modules in and checks again |
+| **failed**: "doesn't match ... SHA-256" | The download wasn't the file published: nothing was installed. Check again; if it keeps failing, report it |
+| **failed**: "check: ..." | GitHub (or a plugin's host) couldn't be reached: no internet, a firewall, or GitHub's rate limit (60 checks an hour per address) |
+| **failed** (a plugin): "UpdateFeed() must answer ..." | The plugin's `UpdateFeed()` returned something that isn't `github:owner/repo` or an `https://` address: tell its author |
+| A plugin doesn't appear | It has no public `string UpdateFeed()` (on its hot class, or its BepInEx plugin class): it doesn't update itself |
+
+See [[Updates]].
+
 ## The window
 
 - **F9 does nothing**: the window module may be off or failed: `GET /hot/list`, then `POST

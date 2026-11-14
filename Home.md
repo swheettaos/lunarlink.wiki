@@ -93,6 +93,7 @@ same `/help` list.
 | Call the API from a script or a browser | [[Using the API]] |
 | Look up an endpoint | [[API Reference]] (or the searchable page on the [docs site](https://swheettaos.github.io/lunarlink/api.html)) |
 | Use the in-game window | [[The F9 Window]] |
+| Update LunarLink, or let your plugin update itself | [[Updates]] |
 | Find out why the frame rate dropped | [[Performance Tools]] |
 | Fix something that went wrong | [[Troubleshooting]] |
 | Understand how it's built | [[How It Works]] |

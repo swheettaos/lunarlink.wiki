@@ -6,6 +6,7 @@
 - [[Using the API]]
 - [[API Reference]]
 - [[The F9 Window]]
+- [[Updates]]
 - [[Performance Tools]]
 - [[Troubleshooting]]
 

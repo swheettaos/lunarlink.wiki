@@ -106,6 +106,12 @@ Each copy is loaded so it can be freed. Two caches inside BepInEx's Harmony supp
 of patches that are gone - only ones already dead at the previous reload, so nothing the game could still be calling.
 `GET /hot/list?gc=1` shows how many old copies are still in memory (normally 0 or 1).
 
+## Updating them
+
+A hot plugin that says where its builds are (`public string UpdateFeed()`: `github:owner/repo` or any public HTTPS
+address of an update file) gets a row on F9's UPDATES tab: **Update** downloads the new build, checks its SHA-256,
+puts it in `BepInEx/hot/` and reloads it, with no restart. See [[Updates]].
+
 ## Safety
 
 A hot plugin runs with the same rights as any BepInEx plugin: there is no sandbox. Only turn on DLLs you trust.

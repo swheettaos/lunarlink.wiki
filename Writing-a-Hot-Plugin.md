@@ -122,6 +122,10 @@ requests to it just the same.
 Build it once more and give players the same DLL, in `BepInEx/plugins/<YourName>/`. BepInEx loads `HotHost`, which runs
 `Main` and drives it every frame; LunarLink isn't needed.
 
+Publish your releases somewhere public (GitHub releases, or any HTTPS host) and answer `UpdateFeed()` with where they
+are: then players with LunarLink get them from F9's UPDATES tab, without unzipping anything (see
+[Letting it update itself](#letting-it-update-itself)).
+
 On your own machine, never have it in both folders: BepInEx would load the `plugins/` copy at start, and LunarLink
 refuses a hot copy of a plugin BepInEx already loaded (it says which to turn off). F9's BEPINEX PLUGINS tab turns the
 `plugins/` copy off for the next start.
