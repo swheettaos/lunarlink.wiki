@@ -4,6 +4,11 @@ LunarLink updates itself, and any plugin that says where its builds are, from th
 is checked until you press **Check for updates**, and nothing is installed until you press **Update**. Every download
 is checked against a SHA-256 first.
 
+> **Only the core needs a restart.** Every module and every hot plugin updates in place while the game runs, however
+> often it's updated. The core (`LunarLink.dll`) is loaded once by BepInEx, so a release that changes it says **restart
+> to finish**. (A plugin installed the normal BepInEx way, in `BepInEx/plugins/`, needs a restart too; run it from
+> `BepInEx/hot/` and it doesn't.)
+
 ## What the UPDATES tab lists
 
 | Row | Where it comes from | Installing it |
