@@ -92,7 +92,8 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`POST /perf/fixes/modify`](#post-perffixesmodify) | ?name=power&on=1\|0 / ?name=power&backoff=N / ?name=audio&m=N (0 = off) : change a fix and keep the setting |
 | **Update** (LunarLink.Update) | |
 | [`GET /update`](#get-update) | What LunarLink's updater knows: the running version, the latest release, each module in the module channel, each plugin with an UpdateFeed(), and how far an update got |
-| [`POST /update/check`](#post-updatecheck) | Ask GitHub for LunarLink's latest release and the module channel, and each plugin's update feed (only when asked), then read GET /update (changes nothing) |
+| [`POST /update/modify`](#post-updatemodify) | ?auto=1\|0 : check for updates by itself once a moon is loaded, at every game start (off by default: checking is manual) |
+| [`POST /update/check`](#post-updatecheck) | Ask GitHub for LunarLink's latest release and the module channel, and each plugin's update feed, then read GET /update (changes nothing) |
 | [`POST /update/apply`](#post-updateapply) | Install the latest release (modules reload in place; a new core needs a restart), or ?module=<name>\|all: modules from the channel, reloaded in place, or ?plugin=<name>: a plugin's own update (UpdateFeed). ?force=1 reinstalls the same release |
 
 ## LunarLink (core)
@@ -2832,7 +2833,7 @@ POST /perf/fixes/modify?name=audio&m=80
 
 ## Update (LunarLink.Update)
 
-Updating LunarLink from GitHub's releases and the module channel, only when asked: check, see each module's state, install a release (a new core needs a restart) or single modules (reloaded in place).
+Updating LunarLink from GitHub's releases and the module channel, when asked (or at game start if chosen): check, see each module's state, install a release (a new core needs a restart) or single modules (reloaded in place).
 
 ### `GET /update`
 
@@ -2898,8 +2899,37 @@ GET /update
 - `state` (the release): `idle`, `checking`, `up to date`, `available`, `downloading`, `reloading`, `done` (modules reloaded, no restart), `restart` (a new core is in place: restart the game) or `failed` (see `error`).
 - `coreChanged`: known once a release is downloaded: `false` means its modules reloaded in place, `true` that the core changed and the game needs a restart.
 - `channel.modules[].state`: `up to date`, `available` (a newer build from main), `needs core` (built for a newer core: install the next release first), `downloading`, `reloading`, `updated` or `failed`.
+- `autoCheck`: whether it checks by itself once at every game start (`POST /update/modify?auto=`).
 - `plugins`: each plugin that answers `UpdateFeed()`: `name`, `kind` (`hot` or `plugin`), `version`, `latest`, `state` (`checking`, `up to date`, `available`, `downloading`, `reloading`, `updated`, `restart`, `failed`), `from` (where it comes from), `notes`, `error`.
 - The F9 window's UPDATES tab shows the same, with Check for updates and an Update button on each row.
+
+### `POST /update/modify`
+
+Turn "check for updates at game start" on or off: when on, LunarLink checks GitHub once by itself at every game start, after the moon loads (not on module reloads). Off by default: checking is manual. It's the checkbox on F9's UPDATES tab.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `auto` | 1\|0 | - | `1` on, `0` off |
+
+**Example**
+
+```http
+POST /update/modify?auto=1
+```
+
+**Answer**
+
+```json
+{"ok": true, "autoCheck": true}
+```
+
+**Notes**
+
+- Kept in `BepInEx/plugins/LunarLink/update_auto.txt`. It only checks: nothing is installed until you press Update.
 
 ### `POST /update/check`
 

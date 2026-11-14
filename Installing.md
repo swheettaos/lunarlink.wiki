@@ -21,7 +21,8 @@
 > `BepInEx/hot/` and it doesn't.)
 
 **From the game:** press F9, and on the UPDATES tab press **Check for updates**. LunarLink asks GitHub for the latest
-release (it never checks by itself) and, when there's a newer one, offers **Update to x.y.z**:
+release (only then, unless you tick **Check for updates at game start**) and, when there's a newer one, offers
+**Update**; the tab's name shows an orange count while anything has an update:
 
 ```mermaid
 flowchart LR

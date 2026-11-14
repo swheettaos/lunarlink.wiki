@@ -181,7 +181,8 @@ For a plugin split into **modules** (several DLLs that each reload on their own)
 
 **What LunarLink checks, and what it won't do:**
 
-- It only looks when the player presses **Check for updates** (or `POST /update/check`), and installs only when they
+- It only looks when the player presses **Check for updates** (or `POST /update/check`), or once at game start if they
+  ticked that, and installs only when they
   press **Update**. The row shows where the update comes from.
 - The version is compared with yours: your `[BepInPlugin]` version (the one in `HotHost`), or the assembly's.
 - Every download is HTTPS and must match its SHA-256, or nothing is installed.

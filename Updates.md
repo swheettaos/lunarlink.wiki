@@ -1,7 +1,9 @@
 # Updates
 
-LunarLink updates itself, and any plugin that says where its builds are, from the game: F9's **UPDATES** tab. Nothing
-is checked until you press **Check for updates**, and nothing is installed until you press **Update**. Every download
+LunarLink updates itself, and any plugin that says where its builds are, from the game: F9's **UPDATES** tab. Checking
+is **manual by default**: nothing is checked until you press **Check for updates**. Tick **Check for updates at game
+start** to have it check once by itself at every game start (after the moon loads). Either way, nothing is installed
+until you press **Update**, and the tab shows an orange count (**UPDATES ●2**) whenever something has an update. Every download
 is checked against a SHA-256 first.
 
 > **Only the core needs a restart.** Every module and every hot plugin updates in place while the game runs, however
@@ -44,8 +46,8 @@ flowchart TD
   fingerprint of the core's source and of each module's. A release and the module channel carry the same
   fingerprints, so the updater can tell a module-only change from a core change.
 - **What it sends:** only the requests themselves (to `api.github.com` and `github.com`, or a plugin's own host), with
-  a generic `LunarLink-updater` user agent. It never checks on its own, except that one check after an update you
-  started.
+  a generic `LunarLink-updater` user agent. It never checks on its own, unless you ticked **Check for updates at game start**, and except
+  the one check after an update you started.
 
 ## Plugins that update themselves
 

@@ -14,7 +14,8 @@ LunarLink is a framework for **Moon Sweepers** plugins that reload while the gam
 - **LunarLink is built the same way.** Its own features are hot modules: `LunarLink.Api` (the endpoints),
   `LunarLink.Perf` (measuring and fps fixes), `LunarLink.Window` (F9) and `LunarLink.Update` (updates). Reload one, or turn it off and it leaves
   memory too - turn off the API and only the core's `/status` and `/hot/*` still answer.
-- **Updates, for LunarLink and your plugins.** F9's UPDATES tab checks (only when asked) and installs LunarLink's
+- **Updates, for LunarLink and your plugins.** F9's UPDATES tab checks (when you ask, or at every game start if you
+  tick that) and installs LunarLink's
   releases, its single modules as built from `main`, and any plugin that says where its builds are with
   `UpdateFeed()`: on GitHub or any public HTTPS host. **Only the core needs a restart:** every module and every hot
   plugin updates in place while the game runs.
