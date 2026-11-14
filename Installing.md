@@ -14,6 +14,12 @@
    `BepInEx/plugins/LunarLink/` (the core) and `BepInEx/hot/` (the modules).
 3. Start the game.
 
+## Your other plugins
+
+**Hot-compatible plugins go in `BepInEx/hot/`; every other plugin stays in `BepInEx/plugins/`, as usual.** A plugin in
+`BepInEx/hot/` reloads, turns off and updates while the game runs; one in `BepInEx/plugins/` loads once at game start,
+exactly as without LunarLink. How to tell which is which, and how to move one: **[[Installing Plugins]]**.
+
 ## Updating
 
 > **Only the core needs a restart.** Every module and every hot plugin updates in place while the game runs, however
@@ -102,7 +108,7 @@ touch "<game>/BepInEx/plugins/LunarLink/allow-writes"
 
 Delete it to make LunarLink read-only again. See [[Settings]].
 
-## Updating
+## Updating a build from source
 
 - The **core** (`LunarLink.dll`) loads only at game start: `./build.sh --install` with the game closed, then start it.
 - A **module** reloads while the game runs: `./build.sh --hot Api` (or `Perf`, `Window`). See [[Hot Plugins]].

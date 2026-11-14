@@ -9,6 +9,8 @@ without LunarLink from `BepInEx/plugins/`. It's hot only when it's in `BepInEx/h
 
 ## Why a separate folder
 
+(Which of your plugins go where, and how to move one: [[Installing Plugins]].)
+
 BepInEx loads every DLL under `BepInEx/plugins/` at game start, once, for good. A hot DLL there would run twice (once
 from BepInEx, once from LunarLink) and could never be reloaded. So hot plugins live in `BepInEx/hot/`, and the same DLL
 goes in `BepInEx/plugins/` only when it's shipped to people who run it the normal way. LunarLink refuses a hot copy of a

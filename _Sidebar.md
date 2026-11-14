@@ -2,6 +2,7 @@
 
 **Using it**
 - [[Installing]]
+- [[Installing Plugins]]
 - [[Settings]]
 - [[Using the API]]
 - [[API Reference]]

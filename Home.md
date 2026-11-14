@@ -91,6 +91,7 @@ same `/help` list.
 | Make a plugin you have hot | [[Writing a Hot Plugin]] (Converting an existing plugin) |
 | Write your own hot plugin | [[Writing a Hot Plugin]], with code in [[Plugin Examples]] |
 | Install it | [[Installing]] |
+| Install other plugins: which go in `BepInEx/hot/`, which in `BepInEx/plugins/` | [[Installing Plugins]] |
 | Change the port, open it to another machine, allow changes | [[Settings]] |
 | Call the API from a script or a browser | [[Using the API]] |
 | Do a whole job (film a base, build by script, find what's wrong) | [[API Recipes]] |
