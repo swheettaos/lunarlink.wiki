@@ -30,6 +30,10 @@ A plugin in another repo builds against the game's DLLs the same way: copy [`Dir
 the references), build, copy the `.dll` and `.pdb` into `BepInEx/hot/`, and reload with F9 or
 `POST /hot/reload?name=<YourName>`.
 
+LunarLink itself doesn't use MoonFramework at compile time, so `Directory.Build.props` doesn't reference it. A plugin
+that does (buildings, cargo, crew messages) adds it to its own `.csproj`:
+`<Reference Include="$(GameDir)/BepInEx/plugins/MoonFramework.dll" Private="false" />`.
+
 ## Converting an existing plugin
 
 A normal BepInEx plugin does its work in `Load()` and never expects to stop. To make it hot, split it in two: a plain
