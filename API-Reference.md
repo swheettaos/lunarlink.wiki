@@ -20,6 +20,9 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
 | [`POST /plugins/disable`](#post-pluginsdisable) | ?file= : off from the next game start (restart required) |
 | [`POST /plugins/enable`](#post-pluginsenable) | ?file= : on from the next game start (restart required) |
+| [`GET /update`](#get-update) | What LunarLink's updater knows: the running version, the latest release, its notes, and how far an update got |
+| [`POST /update/check`](#post-updatecheck) | Ask GitHub for LunarLink's latest release (only when asked), then read GET /update (changes nothing) |
+| [`POST /update/apply`](#post-updateapply) | Download the latest release and install it: modules reload in place; a new core needs a restart. ?force=1 reinstalls the same version |
 | **World** (LunarLink.Api) | |
 | [`GET /structures`](#get-structures) | Every structure: id, kind, pos, rotation, support. ?x=&y=&z=&r= within r m of a point; ?kind=1,2; ?since=<id> only newer |
 | [`GET /belts`](#get-belts) | Every belt piece: id, start/end points and directions, length |
@@ -92,7 +95,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 
 ## LunarLink (core)
 
-The core: status, hot plugins and BepInEx plugins.
+The core: status, hot plugins, BepInEx plugins and updates.
 
 ### `GET /status`
 
@@ -459,6 +462,96 @@ POST /plugins/enable?file=QuantumConveyors/QuantumConveyors.dll
 
 - `{"error":"file= is required (as GET /plugins lists it)"}`
 - `"ok": false` with a `reason`: it's already on, or there's no `.dll.disabled` file
+
+### `GET /update`
+
+What LunarLink's updater knows: the running version, the latest release (after `/update/check`), its notes, and how far an update got. Nothing here contacts GitHub.
+
+**Example**
+
+```http
+GET /update
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "running": "0.1.0",
+ "state": "available",
+ "latest": "0.2.0",
+ "page": "https://github.com/swheettaos/lunarlink/releases/tag/v0.2.0",
+ "size": 121344,
+ "coreChanged": null,
+ "detail": "LunarLink 0.2.0 is available (running 0.1.0)",
+ "error": null,
+ "notes": "- **In-game updates.** ..."
+}
+```
+
+**Notes**
+
+- `state`: `idle`, `checking`, `up to date`, `available`, `downloading`, `reloading`, `done` (modules reloaded, no restart), `restart` (a new core is in place: restart the game) or `failed` (see `error`).
+- `coreChanged`: known once an update is downloaded: `false` means the modules reloaded in place, `true` that the core changed and the game needs a restart.
+- The F9 window's HOT PLUGINS tab shows the same, with a Check for updates / Update button.
+
+### `POST /update/check`
+
+Ask GitHub for LunarLink's latest release, in the background; read `GET /update` for the answer. LunarLink never checks by itself: only this request (or F9's button) contacts GitHub.
+
+**Example**
+
+```http
+POST /update/check
+```
+
+**Answer**
+
+```json
+{"ok": true, "running": "0.1.0", "state": "checking", "latest": null, "page": null, "size": 0, "coreChanged": null, "detail": null, "error": null, "notes": null}
+```
+
+**Notes**
+
+- A POST because it starts something, but it changes nothing in the game: it works without `allow-writes`.
+- It asks `api.github.com/repos/swheettaos/lunarlink/releases/latest`, with only a generic `LunarLink-updater` user agent.
+
+### `POST /update/apply`
+
+Download the latest release's zip, check it against the SHA-256 GitHub publishes for it, and install it. If the core didn't change, the modules go into `BepInEx/hot/` and reload in place. If it did, the new core replaces the running one for the next start (the running file is renamed to `LunarLink.dll.old`) and the modules wait until then: restart the game to finish.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `force` | 1 | - | Install even when the latest release is the version already running (a repair) |
+
+**Example**
+
+```http
+POST /update/apply
+```
+
+**Answer**
+
+```json
+{"ok": true, "running": "0.1.0", "state": "downloading", "latest": "0.2.0", "page": "https://github.com/swheettaos/lunarlink/releases/tag/v0.2.0", "size": 121344, "coreChanged": null, "detail": "downloading 0.2.0", "error": null, "notes": "..."}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"check first: POST /update/check"}`
+- `{"ok":false,"reason":"no newer release (force=1 reinstalls it)"}`
+- `state: failed` in `GET /update`, with the reason in `error`: the download didn't match GitHub's SHA-256, the zip didn't hold LunarLink's files, or a module failed to start. Nothing is installed when the check fails.
+
+**Notes**
+
+- It runs in the background: follow it with `GET /update` until `state` is `done` or `restart`.
+- Only LunarLink's own files are taken from the zip (`BepInEx/plugins/LunarLink/*` and `BepInEx/hot/LunarLink.*.dll`); anything else in it is ignored.
+- A module you turned off stays off; it loads the new build when you turn it on.
 
 ## World (LunarLink.Api)
 

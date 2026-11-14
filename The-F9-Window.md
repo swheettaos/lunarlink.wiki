@@ -12,6 +12,8 @@ was made, an orange **newer build on disk** mark, and the error if it failed.
 - **Reload** loads the build on disk now.
 - **Reload changed** (top) reloads every plugin with a newer build on disk; **Rescan** picks up DLLs added or removed.
 - **Show LunarLink modules** shows LunarLink's own modules too (hidden by default).
+- **Check for updates** (right) asks GitHub for LunarLink's latest release; when there's a newer one it becomes **Update
+  to x.y.z**. Modules update in place; a new core says **Restart the game** to finish (see [[Installing]]).
 
 Every button does exactly what the matching `/hot/*` request does.
 

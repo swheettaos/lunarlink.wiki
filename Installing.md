@@ -13,8 +13,27 @@
    `BepInEx/plugins/LunarLink/` (the core) and `BepInEx/hot/` (the modules).
 3. Start the game.
 
-**Updating** is the same: unzip the new release over the old files with the game closed. Modules you turned off stay
-off. Each release's notes say what changed ([CHANGELOG](https://github.com/swheettaos/lunarlink/blob/main/CHANGELOG.md)).
+## Updating
+
+**From the game:** press F9, and on the HOT PLUGINS tab press **Check for updates**. LunarLink asks GitHub for the latest
+release (it never checks by itself) and, when there's a newer one, offers **Update to x.y.z**:
+
+```mermaid
+flowchart LR
+  check["Check for updates"] --> gh["GitHub: latest release"]
+  gh -- "newer" --> dl["Download the zip,<br/>check its SHA-256"]
+  dl --> core{"Did the core<br/>change?"}
+  core -- "no" --> hot["Modules into BepInEx/hot/<br/>and reloaded: done"]
+  core -- "yes" --> swap["New core in place,<br/>modules waiting"]
+  swap --> restart["Restart the game:<br/>the new core moves<br/>the modules in"]
+```
+
+The download is checked against the SHA-256 GitHub publishes for it, and only LunarLink's own files are taken from it.
+Modules you turned off stay off. Over HTTP it's `POST /update/check`, `GET /update` and `POST /update/apply` (see
+[[API Reference]]).
+
+**By hand:** unzip the new release over the old files with the game closed. Each release's notes say what changed
+([CHANGELOG](https://github.com/swheettaos/lunarlink/blob/main/CHANGELOG.md)).
 
 ## Build and install from source
 
