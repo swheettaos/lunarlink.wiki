@@ -4,11 +4,19 @@
 
 - **Moon Sweepers** with **BepInEx 6 (IL2CPP)**, run once so BepInEx has set itself up.
 - **MoonFramework**, the framework most Moon Sweepers mods build on. LunarLink loads after it.
-- To build from source: the **.NET 8 SDK**.
+- To build from source (not needed for a release): the **.NET 8 SDK**.
 
-There are no prebuilt releases yet: build it from the repo.
+## From a release
 
-## Build and install
+1. Download `LunarLink-<version>.zip` from the [latest release](https://github.com/swheettaos/lunarlink/releases/latest).
+2. Close the game and unzip it into the game's folder, the one that holds `BepInEx/`. It adds
+   `BepInEx/plugins/LunarLink/` (the core) and `BepInEx/hot/` (the modules).
+3. Start the game.
+
+**Updating** is the same: unzip the new release over the old files with the game closed. Modules you turned off stay
+off. Each release's notes say what changed ([CHANGELOG](https://github.com/swheettaos/lunarlink/blob/main/CHANGELOG.md)).
+
+## Build and install from source
 
 ```bash
 git clone https://github.com/swheettaos/lunarlink.git
