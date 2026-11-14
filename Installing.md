@@ -15,7 +15,7 @@
 
 ## Updating
 
-**From the game:** press F9, and on the HOT PLUGINS tab press **Check for updates**. LunarLink asks GitHub for the latest
+**From the game:** press F9, and on the UPDATES tab press **Check for updates**. LunarLink asks GitHub for the latest
 release (it never checks by itself) and, when there's a newer one, offers **Update to x.y.z**:
 
 ```mermaid

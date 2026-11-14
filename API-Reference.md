@@ -494,7 +494,7 @@ GET /update
 
 - `state`: `idle`, `checking`, `up to date`, `available`, `downloading`, `reloading`, `done` (modules reloaded, no restart), `restart` (a new core is in place: restart the game) or `failed` (see `error`).
 - `coreChanged`: known once an update is downloaded: `false` means the modules reloaded in place, `true` that the core changed and the game needs a restart.
-- The F9 window's HOT PLUGINS tab shows the same, with a Check for updates / Update button.
+- The F9 window's UPDATES tab shows the same, with Check for updates and Update buttons.
 
 ### `POST /update/check`
 

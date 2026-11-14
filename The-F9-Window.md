@@ -1,6 +1,6 @@
 # The F9 Window
 
-**F9** (the `Window key` setting) opens and closes LunarLink's window in the game. It has three tabs; it's the same size
+**F9** (the `Window key` setting) opens and closes LunarLink's window in the game. It has four tabs; it's the same size
 on each, and the mouse wheel or the scroll bar on the right moves through long lists.
 
 ## HOT PLUGINS
@@ -12,8 +12,6 @@ was made, an orange **newer build on disk** mark, and the error if it failed.
 - **Reload** loads the build on disk now.
 - **Reload changed** (top) reloads every plugin with a newer build on disk; **Rescan** picks up DLLs added or removed.
 - **Show LunarLink modules** shows LunarLink's own modules too (hidden by default).
-- **Check for updates** (right) asks GitHub for LunarLink's latest release; when there's a newer one it becomes **Update
-  to x.y.z**. Modules update in place; a new core says **Restart the game** to finish (see [[Installing]]).
 
 Every button does exactly what the matching `/hot/*` request does.
 
@@ -25,6 +23,13 @@ says so plainly - the state turns orange ("off from next start"), the row says "
 counts the pending changes. Turning a plugin back on before restarting needs no restart.
 
 A plugin another one needs can't be turned off, and LunarLink can't turn itself off.
+
+## UPDATES
+
+LunarLink's own updates. **Check for updates** asks GitHub for the latest release (only when you press it); the
+LunarLink row then shows whether there's a newer one, and **Update** installs it. The download is checked against
+GitHub's SHA-256. If only the modules changed they reload in place; if the core changed, the row says **restart to
+finish**. See [[Installing]].
 
 ## API
 
