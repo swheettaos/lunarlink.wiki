@@ -1,147 +1,2822 @@
 # API Reference
 
-Every endpoint LunarLink itself serves, by area. The [docs site](https://swheettaos.github.io/lunarlink/api.html) has
-the same list as a searchable page. In the game, `GET /help` and `/help.html` also list the endpoints of any plugin
+Every endpoint LunarLink itself serves, by area, with its parameters, an example and a real answer from a running game
+(cut to a couple of items). The [docs site](https://swheettaos.github.io/lunarlink/api.html) has the same as a
+searchable page. In the game, `GET /help` and `/help.html` also list the endpoints of any plugin
 that adds its own. See [[Using the API]] for the pattern and examples.
 
 Which module serves an area: `LunarLink` is the core; the areas in brackets come from the hot modules
 `LunarLink.Api` and `LunarLink.Perf` (see [[How It Works]]).
 
+| Endpoint | What it does |
+|---|---|
+| **LunarLink** (core) | |
+| [`GET /status`](#get-status) | Is LunarLink up: its build, whether a world is loaded, game time, queue and frames |
+| [`GET /hot/list`](#get-hotlist) | ?gc=1 : the hot plugins: state, build, newer build on disk, errors, leftovers, old copies still in memory |
+| [`POST /hot/reload`](#post-hotreload) | ?name= : reload a hot plugin from the build on disk now (and turn it on); ?all=1 : every one with a newer build |
+| [`POST /hot/enable`](#post-hotenable) | ?name= : load and start a hot plugin, and remember it's on |
+| [`POST /hot/disable`](#post-hotdisable) | ?name= : stop and unload a hot plugin, and remember it's off |
+| [`POST /hot/rescan`](#post-hotrescan) | Pick up DLLs added to or removed from BepInEx/hot/ |
+| [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
+| [`POST /plugins/disable`](#post-pluginsdisable) | ?file= : off from the next game start (restart required) |
+| [`POST /plugins/enable`](#post-pluginsenable) | ?file= : on from the next game start (restart required) |
+| **World** (LunarLink.Api) | |
+| [`GET /structures`](#get-structures) | Every structure: id, kind, pos, rotation, support. ?x=&y=&z=&r= within r m of a point; ?kind=1,2; ?since=<id> only newer |
+| [`GET /belts`](#get-belts) | Every belt piece: id, start/end points and directions, length |
+| [`GET /stations`](#get-stations) | The stations: index, name, pos, intake sockets |
+| [`GET /stations/shape`](#get-stationsshape) | ?index= : every collider of a station as the 8 corners of its box |
+| [`GET /stations/footprint`](#get-stationsfootprint) | ?index=&step= : where a station's building really is (rays down onto its colliders) |
+| [`GET /terrain`](#get-terrain) | ?x=&y=&z=&half=&step= : ground heights on a grid round a point |
+| [`GET /canisters`](#get-canisters) | ?x=&y=&z=&radius= : capsules near a point: cargo, kg, riding, carried; and the totals |
+| [`GET /kinds`](#get-kinds) | Structure kinds standing in the world; ?all=1 every kind the game defines: name, prefab, price, footprint, height, ports |
+| [`GET /kit`](#get-kit) | The conveyor kit's limits: length, radius, slope, height, price per metre |
+| [`GET /specs`](#get-specs) | Machine recipes: batch sizes, cycle times, slots, belt speed |
+| [`GET /sun`](#get-sun) | The sun: direction, height, lunar day length, clock |
+| [`GET /moon`](#get-moon) | The cleaned share of the moon, as the map screen shows it |
+| [`GET /dust/regions`](#get-dustregions) | Every region not complete: index, centre, dust left, dust it started with |
+| [`GET /dust/geometry`](#get-dustgeometry) | Region centres and chunk-file centres, written to dust_geometry.json for offline save editing |
+| **Base** (LunarLink.Api) | |
+| [`GET /production`](#get-production) | Every production machine: cycles, progress, power, status, stored dust/sand/stone per slot |
+| [`GET /catchers`](#get-catchers) | Every capsule catcher: kg stored, full, and whether its outlet works |
+| [`GET /power`](#get-power) | The solar grids: supply, demand, use, satisfaction, battery charge; and the panel types |
+| [`GET /base/health`](#get-basehealth) | ?x=&y=&z=&r=100 : is a base working - machines the game says are stuck (and why), catchers with a dead outlet, robots docked here not cleaning, and power grids short anywhere; idle machines are only counted |
+| [`GET /robots`](#get-robots) | Every J.O.O.N.A.S.: the game's robot map (dock, state, kg carried) with the region under it |
+| **Build** (LunarLink.Api) | |
+| [`POST /structures/check`](#post-structurescheck) | Body {kind, pos:[x,y,z], q:[x,y,z,w], support, raised, free, snapped}: the game's own placement check; builds nothing (changes nothing) |
+| [`POST /structures/create`](#post-structurescreate) | Same body: build it with the game's TryBuildStructure (the player within about 22 m). Returns its id |
+| [`POST /structures/remove`](#post-structuresremove) | ?ids=1,2,3[&refund=0][&robot=1] : out of the world from anywhere, refund paid unless refund=0; robots only with robot=1. One at a time with a gap |
+| [`POST /belts/check`](#post-beltscheck) | Body {start, startDir, end, endDir, startStructure, endStructure, startBelt, endBelt}: can this belt be built, its length and price (changes nothing) |
+| [`POST /belts/create`](#post-beltscreate) | Same body: build the belt (the player within about 22 m). Returns its id |
+| [`POST /belts/remove`](#post-beltsremove) | ?ids=1,2,3 : belts out with the game's undo, from anywhere, refunded |
+| [`POST /canisters/remove`](#post-canistersremove) | ?id= : delete one loose capsule (not riding, carried or flying) |
+| [`GET /builder`](#get-builder) | The player's build tool: placing, ghost kind, valid, reason, plan, what overlaps the preview |
+| [`POST /builder/aim`](#post-builderaim) | Body {kind, from:[x,y,z], to:[x,y,z], wheel, free}: pick a kind and aim the real build tool |
+| [`POST /builder/place`](#post-builderplace) | Press place on the aimed build tool |
+| [`POST /builder/stop`](#post-builderstop) | Put the build tool down |
+| **Player** (LunarLink.Api) | |
+| [`GET /player`](#get-player) | The local player: pos, forward, pitch, heading, camera forward |
+| [`POST /player/modify`](#post-playermodify) | ?x=&y=&z= : move the player there with the game's teleport (ignored while they're in a vehicle) |
+| [`GET /camera`](#get-camera) | Which camera draws: the game's or the observer camera, and where it is |
+| [`POST /camera/modify`](#post-cameramodify) | ?x=&y=&z=&tx=&ty=&tz=[&fov=][&hide=1] : the observer camera there, looking at t; hide=1 stops the game's camera drawing |
+| [`POST /camera/remove`](#post-cameraremove) | Remove the observer camera and give the game's camera back |
+| [`POST /message`](#post-message) | ?text=[&ttl=15][&y=0.5][&size=20] : a line of text on screen; empty text hides it |
+| [`POST /clean`](#post-clean) | ?x=&y=&z=&r=&a= : the game's own CleanAt round a point |
+| **Game** (LunarLink.Api) | |
+| [`GET /game/money`](#get-gamemoney) | The team's money |
+| [`GET /debug/threads`](#get-debugthreads) | Every thread of the game's process: id, state, CPU seconds, when it started (for a hang) |
+| [`GET /game/backup`](#get-gamebackup) | The last MoonFramework file backup: how many save slots were copied |
+| **Host** (LunarLink.Api) | |
+| [`GET /lobby`](#get-lobby) | What the hosted game publishes to Steam: the crew name and every lobby key |
+| [`POST /lobby/modify`](#post-lobbymodify) | ?name= sets the hosted game's name; or ?key=&value= sets one lobby key. Host only |
+| [`GET /vehicles`](#get-vehicles) | Every owned vehicle: storage id, owner, garage, type, in the world or stored, price |
+| [`POST /vehicles/remove`](#post-vehiclesremove) | ?storage=[&refund=1] : take one owned vehicle away; refund=1 pays its garage price to the team |
+| **Dev** (LunarLink.Api) | |
+| [`GET /dev/find`](#get-devfind) | ?name= : every game method by that name: class, static, parameters, returns, live objects |
+| [`GET /dev/xref`](#get-devxref) | ?find=text[&type=MoonCleaners.X] : game methods whose code uses a string containing text |
+| [`GET /dev/dis`](#get-devdis) | ?type=MoonCleaners.X&method=Name[&n=0][&bytes=8192] : disassembly with its strings and called methods named |
+| [`GET /dev/fields`](#get-devfields) | ?type=MoonCleaners.X : a class's fields with their memory offsets |
+| [`GET /dev/name`](#get-devname) | ?addr=hex : which known method contains a code address |
+| [`POST /dev/call`](#post-devcall) | ?type=&method= : call a parameterless game method (static, or on every live object of the class) |
+| **Help** (LunarLink.Api) | |
+| [`GET /help`](#get-help) | ?path= : every endpoint and what it does (this list); &details=1 adds LunarLink's own endpoints' parameters, examples and answers |
+| [`GET /help.html`](#get-helphtml) | The same list as a searchable page, with the details: open it in a browser |
+| **Perf** (LunarLink.Perf) | |
+| [`GET /perf`](#get-perf) | fps and ms per frame of the timed systems since the last read (read once, wait, read again); with the engine counters on, Unity's own (engineMs) |
+| [`POST /perf/engine`](#post-perfengine) | ?on=1\|0 : Unity's own frame counters (frame, scripts, physics, rendering, GPU wait, draw calls) on or off |
+| [`POST /perf/timers`](#post-perftimers) | Stopwatches on the game's and MoonFramework's main systems, read through /perf. They cost frame time: reload or disable the module to take them out |
+| [`POST /perf/time`](#post-perftime) | ?type=Full.Name&method=Name/paramCount : a stopwatch on one method, read through /perf |
+| [`GET /perf/methods`](#get-perfmethods) | ?type=X : the methods a class declares, to pick what to time |
+| [`GET /census`](#get-census) | ?top= : every component class counted, with which have per-frame methods |
+| [`GET /perf/fixes`](#get-perffixes) | The fps fixes: power (fast link on, offer back-off frames) and audio (silent beyond m metres), with their counters |
+| [`POST /perf/fixes/modify`](#post-perffixesmodify) | ?name=power&on=1\|0 / ?name=power&backoff=N / ?name=audio&m=N (0 = off) : change a fix and keep the setting |
+
 ## LunarLink (core)
 
 The core: status, hot plugins and BepInEx plugins.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /status` | Is LunarLink up: its build, whether a world is loaded, game time, queue and frames |
-| `GET /hot/list` | ?gc=1 : the hot plugins: state, build, newer build on disk, errors, leftovers, old copies still in memory |
-| `POST /hot/reload` | ?name= : reload a hot plugin from the build on disk now (and turn it on); ?all=1 : every one with a newer build |
-| `POST /hot/enable` | ?name= : load and start a hot plugin, and remember it's on |
-| `POST /hot/disable` | ?name= : stop and unload a hot plugin, and remember it's off |
-| `POST /hot/rescan` | Pick up DLLs added to or removed from BepInEx/hot/ |
-| `GET /plugins` | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
-| `POST /plugins/disable` | ?file= : off from the next game start (restart required) |
-| `POST /plugins/enable` | ?file= : on from the next game start (restart required) |
+### `GET /status`
+
+Whether LunarLink is up, which build is running and whether a moon is loaded. It answers at the main menu too, so a script can wait on it.
+
+**Example**
+
+```http
+GET /status
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "version": "2026-11-13 15:34:00",
+ "world": true,
+ "time": 1219.458,
+ "queued": 0,
+ "served": 27,
+ "frames": 35214
+}
+```
+
+**Notes**
+
+- `version` is the core's build stamp; `./build.sh --install` writes the same stamp to `BepInEx/plugins/LunarLink/installed-version`. If they differ, restart the game.
+- `world`: a moon is loaded. `time`: game seconds. `queued`: requests waiting for a frame. `served`: requests answered since start. `frames`: frames since start.
+
+### `GET /hot/list`
+
+Every DLL in `BepInEx/hot/`: its state, the loaded build's time, whether a newer build is on disk, its error, leftovers and the old copies still in memory.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `gc` | 1 | - | Collect garbage first (three passes), so `oldCopiesAlive` is exact. A short hitch |
+
+**Example**
+
+```http
+GET /hot/list?gc=1
+```
+
+**Answer**
+
+```json
+{
+ "dir": "C:\\Games\\Moon Sweepers\\BepInEx\\hot",
+ "bridges": {
+  "kept": 114,
+  "freed": 0,
+  "typesFreed": 0,
+  "waiting": 0,
+  "problem": null
+ },
+ "plugins": [
+  {
+   "name": "LunarLink.Api",
+   "state": "running",
+   "built": "2026-11-13 15:34:04",
+   "error": null,
+   "loads": 1,
+   "boot": false,
+   "newerOnDisk": false,
+   "leftovers": [],
+   "oldCopiesAlive": 0,
+   "oldCopies": 0
+  },
+  {
+   "name": "LunarLink.Perf",
+   "state": "running",
+   "built": "2026-11-13 15:34:04",
+   "error": null,
+   "loads": 1,
+   "boot": false,
+   "newerOnDisk": false,
+   "leftovers": [],
+   "oldCopiesAlive": 0,
+   "oldCopies": 0
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `state`: `running`, `loaded` (waiting for a moon), `disabled` or `failed` (with `error`).
+- `boot`: `false` (no `Boot()`), `"done"`, or `"restart to boot"` when it was turned on after game start.
+- `leftovers`: Harmony patches still in after its last `Stop()`, which LunarLink took out.
+- `bridges`: the clean-up of Il2CppInterop and Harmony caches that frees old copies.
+
+### `POST /hot/reload`
+
+Reload a hot plugin from the build on disk now: the old copy's `Stop()`, then the new copy's `Start(state)` with what it handed over. Turns the plugin on if it was off.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | - | The plugin's name: its DLL's name without `.dll`, as `/hot/list` shows it |
+| `all` | 1 | - | Instead of `name`: reload every enabled plugin with a newer build on disk |
+
+**Example**
+
+```http
+POST /hot/reload?name=HelloHot
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "ms": 12,
+ "plugin": {
+  "name": "HelloHot",
+  "state": "running",
+  "built": "2026-11-13 16:02:11",
+  "error": null,
+  "loads": 4,
+  "boot": false,
+  "newerOnDisk": false,
+  "leftovers": []
+ }
+}
+```
+
+**Errors**
+
+- `{"error":"name= is required"}`
+- `{"error":"no HelloHot.dll"}`: no such DLL in `BepInEx/hot/`
+- `"ok": false` with the reason in `plugin.error`: it didn't load, or its `Start` threw; it's unloaded again
+
+**Notes**
+
+- With `all=1` the answer is `{"ok":true,"ms":40,"reloaded":[ ...one entry per plugin... ]}`.
+- `./build.sh --hot <Name>` builds, copies and calls this for you.
+
+### `POST /hot/enable`
+
+Load and start a hot plugin, and remember in `hot.json` that it's on.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | - | The plugin's name, as `/hot/list` shows it |
+
+**Example**
+
+```http
+POST /hot/enable?name=HelloHot
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "ms": 9,
+ "plugin": {
+  "name": "HelloHot",
+  "state": "running",
+  "built": "2026-11-13 16:02:11",
+  "error": null,
+  "loads": 4,
+  "boot": false,
+  "newerOnDisk": false,
+  "leftovers": []
+ }
+}
+```
+
+**Errors**
+
+- `{"error":"name= is required"}`
+- `{"error":"no HelloHot.dll"}`
+
+**Notes**
+
+- Before a moon is loaded the plugin is `loaded` and starts once one is.
+
+### `POST /hot/disable`
+
+Stop a hot plugin and unload it from memory, and remember in `hot.json` that it's off. Its code, patches and endpoints leave the game; no restart.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | - | The plugin's name, as `/hot/list` shows it |
+
+**Example**
+
+```http
+POST /hot/disable?name=HelloHot
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "ms": 3,
+ "plugin": {
+  "name": "HelloHot",
+  "state": "disabled",
+  "built": "2026-11-13 16:02:11",
+  "error": null,
+  "loads": 4,
+  "boot": false,
+  "newerOnDisk": false,
+  "leftovers": []
+ }
+}
+```
+
+**Errors**
+
+- `{"error":"name= is required"}`
+- `{"error":"no HelloHot.dll"}`
+
+**Notes**
+
+- Disabling `LunarLink.Api` takes every game endpoint with it; `/status`, `/hot/*` and `/plugins/*` stay, so you can turn it back on.
+
+### `POST /hot/rescan`
+
+Look at `BepInEx/hot/` again: DLLs added since are listed (and stay off until enabled), DLLs removed are stopped and unloaded.
+
+Changes the game: needs `allow-writes`.
+
+**Example**
+
+```http
+POST /hot/rescan
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "added": [
+  "HelloHot"
+ ],
+ "removed": []
+}
+```
+
+### `GET /plugins`
+
+The normal BepInEx plugins in `BepInEx/plugins/`: name, GUID, version, file, state and which other plugins need each one.
+
+**Example**
+
+```http
+GET /plugins
+```
+
+**Answer**
+
+```json
+{
+ "plugins": [
+  {
+   "name": "LunarLink",
+   "guid": "lunarlink",
+   "version": "0.1.0",
+   "file": "LunarLink/LunarLink.dll",
+   "state": "running",
+   "neededBy": []
+  },
+  {
+   "name": "Moon Framework",
+   "guid": "moonsweepers.framework",
+   "version": "0.7.8",
+   "file": "MoonFramework.dll",
+   "state": "running",
+   "neededBy": []
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `state`: `running`, `off from next start`, `off`, or `on from next start`.
+- `file` is what `/plugins/disable` and `/plugins/enable` take.
+
+### `POST /plugins/disable`
+
+Turn a normal BepInEx plugin off from the next game start, by renaming its DLL to `.dll.disabled`. A loaded plugin keeps running until the restart.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `file` | text | - | The plugin's file as `/plugins` lists it, for example `QuantumConveyors/QuantumConveyors.dll` |
+
+**Example**
+
+```http
+POST /plugins/disable?file=QuantumConveyors/QuantumConveyors.dll
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "state": "off from next start",
+ "restartRequired": true,
+ "note": "restart the game to apply"
+}
+```
+
+**Errors**
+
+- `{"error":"file= is required (as GET /plugins lists it)"}`
+- `"ok": false` with a `reason`: no such plugin, it's already off, another plugin needs it (`... is needed by ...: turn those off first`), or it's LunarLink itself
+
+### `POST /plugins/enable`
+
+Turn a normal BepInEx plugin back on from the next game start (renames `.dll.disabled` back). Turning one back on before restarting needs no restart.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `file` | text | - | The plugin's file as `/plugins` lists it |
+
+**Example**
+
+```http
+POST /plugins/enable?file=QuantumConveyors/QuantumConveyors.dll
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "state": "running",
+ "restartRequired": false,
+ "note": "back to how the game started it: no restart needed"
+}
+```
+
+**Errors**
+
+- `{"error":"file= is required (as GET /plugins lists it)"}`
+- `"ok": false` with a `reason`: it's already on, or there's no `.dll.disabled` file
 
 ## World (LunarLink.Api)
 
 What's in the world, read only: structures, belts, stations, terrain, capsules, kinds, the conveyor kit, recipes, the sun, the moon's cleaned share and where dust is left.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /structures` | Every structure: id, kind, pos, rotation, support. ?x=&y=&z=&r= within r m of a point; ?kind=1,2; ?since=<id> only newer |
-| `GET /belts` | Every belt piece: id, start/end points and directions, length |
-| `GET /stations` | The stations: index, name, pos, intake sockets |
-| `GET /stations/shape` | ?index= : every collider of a station as the 8 corners of its box |
-| `GET /stations/footprint` | ?index=&step= : where a station's building really is (rays down onto its colliders) |
-| `GET /terrain` | ?x=&y=&z=&half=&step= : ground heights on a grid round a point |
-| `GET /canisters` | ?x=&y=&z=&radius= : capsules near a point: cargo, kg, riding, carried; and the totals |
-| `GET /kinds` | Structure kinds standing in the world; ?all=1 every kind the game defines: name, prefab, price, footprint, height, ports |
-| `GET /kit` | The conveyor kit's limits: length, radius, slope, height, price per metre |
-| `GET /specs` | Machine recipes: batch sizes, cycle times, slots, belt speed |
-| `GET /sun` | The sun: direction, height, lunar day length, clock |
-| `GET /moon` | The cleaned share of the moon, as the map screen shows it |
-| `GET /dust/regions` | Every region not complete: index, centre, dust left, dust it started with |
-| `GET /dust/geometry` | Region centres and chunk-file centres, written to dust_geometry.json for offline save editing |
+### `GET /structures`
+
+Every structure in the world: id, kind, position, rotation, what it stands on and what it stores. Filter it: on a big base the full list is thousands of entries.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | A world point (the moon's centre is 0,0,0; its surface is about 2000 m out) |
+| `r` | number | every structure | Only within this many metres of the point |
+| `kind` | ids | every kind | Only these kinds, comma-separated |
+| `since` | int | - | Only ids above this one: what was just built |
+
+**Example**
+
+```http
+GET /structures?x=0&y=1992&z=-11&r=20
+```
+
+**Answer**
+
+```json
+[
+ {
+  "id": 44462,
+  "kind": 746,
+  "pos": [
+   19.059,
+   1992.1,
+   -15.637
+  ],
+  "yaw": 0,
+  "placedPose": true,
+  "q": [
+   -0.006,
+   -0.707,
+   -0.0,
+   0.707
+  ],
+  "support": 0,
+  "stored": 0
+ },
+ {
+  "id": 44463,
+  "kind": 746,
+  "pos": [
+   14.639,
+   1992.1,
+   -7.846
+  ],
+  "yaw": 0,
+  "placedPose": true,
+  "q": [
+   0.004,
+   0.973,
+   -0.002,
+   -0.229
+  ],
+  "support": 0,
+  "stored": 0
+ }
+]
+```
+
+**Notes**
+
+- `yaw` and `q`: rotation as an angle and as a quaternion. `support`: the id it stands on (0 for the ground).
+- `/kinds` names the kinds.
+
+### `GET /belts`
+
+Every belt piece: id, start and end points with their directions, and length.
+
+**Example**
+
+```http
+GET /belts
+```
+
+**Answer**
+
+```json
+[
+ {
+  "id": 25067,
+  "start": [
+   19.067,
+   1992.95,
+   -19.545
+  ],
+  "startDir": [
+   -0.989,
+   0.148,
+   0.0
+  ],
+  "end": [
+   16.059,
+   1993.4,
+   -19.544
+  ],
+  "endDir": [
+   -1,
+   0,
+   0
+  ],
+  "length": 3.046
+ },
+ {
+  "id": 25068,
+  "start": [
+   19.067,
+   1992.95,
+   -15.644
+  ],
+  "startDir": [
+   -0.989,
+   0.148,
+   -0.0
+  ],
+  "end": [
+   16.059,
+   1993.4,
+   -15.644
+  ],
+  "endDir": [
+   -1,
+   0,
+   0
+  ],
+  "length": 3.046
+ }
+]
+```
+
+### `GET /stations`
+
+The stations (the big depots): index, name, position and their conveyor intake sockets.
+
+**Example**
+
+```http
+GET /stations
+```
+
+**Answer**
+
+```json
+[
+ {
+  "index": 0,
+  "name": "TheCollector",
+  "pos": [
+   0,
+   1992.1,
+   -10.982
+  ],
+  "sockets": [
+   {
+    "name": "Conveyor intake 01",
+    "pos": [
+     -9.811,
+     1993.4,
+     -8.798
+    ],
+    "fwd": [
+     -0.446,
+     0,
+     0.895
+    ]
+   },
+   {
+    "name": "Conveyor intake 02",
+    "pos": [
+     -13.301,
+     1993.4,
+     -10.538
+    ],
+    "fwd": [
+     -0.446,
+     0,
+     0.895
+    ]
+   }
+  ]
+ },
+ {
+  "index": 1,
+  "name": "The Collector (South station)",
+  "pos": [
+   0,
+   -2000.803,
+   -11.03
+  ],
+  "sockets": [
+   {
+    "name": "Conveyor intake 01",
+    "pos": [
+     9.854,
+     -2002.109,
+     -8.836
+    ],
+    "fwd": [
+     0.446,
+     0,
+     0.895
+    ]
+   },
+   {
+    "name": "Conveyor intake 02",
+    "pos": [
+     13.359,
+     -2002.109,
+     -10.584
+    ],
+    "fwd": [
+     0.446,
+     0,
+     0.895
+    ]
+   }
+  ]
+ }
+]
+```
+
+### `GET /stations/shape`
+
+Every collider of a station as the 8 corners of its box: what's solid there.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `index` | int | every station | The station's index (`/stations`) |
+
+**Example**
+
+```http
+GET /stations/shape?index=0
+```
+
+**Answer**
+
+```json
+[
+ {
+  "station": 0,
+  "name": "TheCollector",
+  "trigger": false,
+  "enabled": true,
+  "corners": [
+   [
+    17.559,
+    1991.98,
+    10.982
+   ]
+  ]
+ }
+]
+```
+
+### `GET /stations/footprint`
+
+Where a station's building really is: rays straight down onto its colliders on a grid, as world points.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `index` | int | every station | The station's index |
+| `step` | number | 1 | Grid step in metres (0.5 to 4) |
+
+**Example**
+
+```http
+GET /stations/footprint?index=0&step=4
+```
+
+**Answer**
+
+```json
+[
+ [
+  16.031,
+  2006.537,
+  -13.56
+ ],
+ [
+  16.031,
+  2006.538,
+  -17.56
+ ],
+ [
+  16.031,
+  2006.538,
+  -21.56
+ ]
+]
+```
+
+### `GET /terrain`
+
+Ground heights on a square grid round a point, in the point's own frame: east, north and up from the moon's centre.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0, 2000, 0 | The centre point |
+| `half` | number | 100 | Half the square's side in metres (5 to 400) |
+| `step` | number | 2 | Grid step in metres (0.5 to 20) |
+
+**Example**
+
+```http
+GET /terrain?x=-19&y=1993&z=-26&half=5&step=2
+```
+
+**Answer**
+
+```json
+{
+ "centre": [
+  -19.1,
+  1993,
+  -26.3
+ ],
+ "half": 5,
+ "step": 2,
+ "n": 6,
+ "h": [
+  -1.082,
+  -1.082,
+  -1.082,
+  -1.082,
+  -0.982,
+  -0.982
+ ]
+}
+```
+
+**Notes**
+
+- `h`: `n` x `n` heights in metres relative to the centre, row by row from north to south, each row west to east.
+
+### `GET /canisters`
+
+Capsules near a point (dust, sand, stone): cargo, kilograms, whether each is riding a belt or carried; and totals for the whole moon.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | A world point (the moon's centre is 0,0,0; its surface is about 2000 m out) |
+| `radius` | number | 200 | Metres round the point |
+
+**Example**
+
+```http
+GET /canisters?x=0&y=1992&z=-11&radius=30
+```
+
+**Answer**
+
+```json
+{
+ "total": 1302,
+ "riding": 1302,
+ "near": [
+  {
+   "id": 32542640,
+   "kg": 2,
+   "cargo": "Stone",
+   "pos": [
+    10.271,
+    1993.344,
+    -7.876
+   ],
+   "riding": true,
+   "carried": false
+  },
+  {
+   "id": 32542552,
+   "kg": 2,
+   "cargo": "Stone",
+   "pos": [
+    -13.352,
+    1993.429,
+    -10.436
+   ],
+   "riding": true,
+   "carried": false
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `total`: dropped capsules on the moon. `riding`: capsules on belts.
+
+### `GET /kinds`
+
+Structure kinds: the ones standing in the world, or with `all=1` every kind the game defines. Name, prefab, price, footprint, height, reach and ports.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `all` | 1 | - | Every kind the game defines, not only those standing |
+
+**Example**
+
+```http
+GET /kinds?all=1
+```
+
+**Answer**
+
+```json
+[
+ {
+  "kind": 126,
+  "name": "Stilt platform - 4 m",
+  "prefab": "square_stilts_4m",
+  "price": 10,
+  "scale": 1,
+  "halfFootprint": [
+   4,
+   4
+  ],
+  "height": 4,
+  "floorOffset": 0,
+  "reach": 30,
+  "groundTolerance": 0.12,
+  "ports": []
+ },
+ {
+  "kind": 101,
+  "name": "Foundation - 1 m",
+  "prefab": "square_foundation_1m",
+  "price": 2,
+  "scale": 1,
+  "halfFootprint": [
+   4,
+   4
+  ],
+  "height": 1,
+  "floorOffset": 0,
+  "reach": 30,
+  "groundTolerance": 0.12,
+  "ports": []
+ }
+]
+```
+
+### `GET /kit`
+
+The conveyor kit's limits: shortest and longest belt, tightest radius, steepest slope, lowest and highest point, and the price per metre.
+
+**Example**
+
+```http
+GET /kit
+```
+
+**Answer**
+
+```json
+{
+ "minLength": 0.75,
+ "maxLength": 30,
+ "minRadius": 0.49,
+ "maxSlope": 45,
+ "minHeight": 0.35,
+ "maxHeight": 6,
+ "deckHeight": 0.85,
+ "pricePerMetre": 0.5,
+ "builder": true
+}
+```
+
+**Errors**
+
+- `{"error":"no conveyor kit"}`
+
+### `GET /specs`
+
+Machine recipes and belt numbers: batch sizes, cycle times, power, slots, belt speed and spacing.
+
+**Example**
+
+```http
+GET /specs
+```
+
+**Answer**
+
+```json
+{
+ "chamberBatchKg": 5,
+ "pressDustPerBlockKg": 1,
+ "pressSandPerBlockKg": 1,
+ "stoneBlockKg": 2,
+ "chamberPartBatchSeconds": 3,
+ "beltSpeed": 1.1,
+ "beltSpacing": 0.75,
+ "machines": [
+  {
+   "kind": 96,
+   "name": "Pressure chamber",
+   "product": "sand",
+   "runningKw": 10,
+   "cycleSeconds": 12,
+   "output": 2,
+   "slots": [
+    {
+     "name": "Dust",
+     "cargo": "Dust",
+     "capacity": 20
+    }
+   ]
+  }
+ ]
+}
+```
+
+### `GET /sun`
+
+The sun: its direction, its height in degrees, the lunar day's length and the clock.
+
+**Example**
+
+```http
+GET /sun
+```
+
+**Answer**
+
+```json
+{
+ "time": 1220.35,
+ "lunarDaySeconds": 3600,
+ "clockSpeed": 1,
+ "clockOffset": 0,
+ "spinAxis": [
+  -0.622,
+  0.736,
+  0.268
+ ],
+ "skySun": [
+  0.045,
+  0.375,
+  -0.926
+ ],
+ "sunlightDir": [
+  0.045,
+  0.375,
+  -0.926
+ ],
+ "sunHeight": 22.742
+}
+```
+
+**Errors**
+
+- `{"error":"no solar system"}`
+
+### `GET /moon`
+
+The cleaned share of the moon, as the map screen shows it.
+
+**Example**
+
+```http
+GET /moon
+```
+
+**Answer**
+
+```json
+{
+ "labels": [
+  "43.7%"
+ ]
+}
+```
+
+**Notes**
+
+- `labels` is empty until the map screen has been opened once.
+
+### `GET /dust/regions`
+
+Every dust region not yet complete: its index, centre direction, dust left and dust it started with.
+
+**Example**
+
+```http
+GET /dust/regions
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "count": 163842,
+ "radius": 1992.13,
+ "dusty": [
+  [
+   2,
+   -0.526,
+   -0.851,
+   0.0,
+   12.5,
+   40.0
+  ]
+ ],
+ "left": 154083
+}
+```
+
+**Notes**
+
+- **Large:** each entry is `[index, x, y, z, left, started]`, and a fresh moon has over 150,000 (about 6 MB).
+- `count`: regions on the moon; `left`: regions not complete.
+
+### `GET /dust/geometry`
+
+Writes every region centre, and the centre of each chunk file named in `chunk_names.txt`, to `dust_geometry.json` in `BepInEx/plugins/LunarLink/`, for editing the save's dust offline.
+
+**Example**
+
+```http
+GET /dust/geometry
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "regions": 163842,
+ "chunks": 12,
+ "chunkMisses": 0,
+ "chunkCount": 642
+}
+```
+
+**Notes**
+
+- A GET that writes a file (it changes nothing in the game).
 
 ## Base (LunarLink.Api)
 
 Is a base working: production machines, capsule catchers, the solar grids and the robots.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /production` | Every production machine: cycles, progress, power, status, stored dust/sand/stone per slot |
-| `GET /catchers` | Every capsule catcher: kg stored, full, and whether its outlet works |
-| `GET /power` | The solar grids: supply, demand, use, satisfaction, battery charge; and the panel types |
-| `GET /base/health` | ?x=&y=&z=&r=100 : is a base working - machines the game says are stuck (and why), catchers with a dead outlet, robots docked here not cleaning, and power grids short anywhere; idle machines are only counted |
-| `GET /robots` | Every J.O.O.N.A.S.: the game's robot map (dock, state, kg carried) with the region under it |
+### `GET /production`
+
+Every production machine (pressure chambers and stone presses): cycles done, progress, power, the game's status text and what each input and output slot holds.
+
+**Example**
+
+```http
+GET /production
+```
+
+**Answer**
+
+```json
+{
+ "clock": 0.2,
+ "machines": [
+  {
+   "id": 44430,
+   "kind": 97,
+   "cycles": 201,
+   "progress": 0.98,
+   "running": true,
+   "power": 1,
+   "demandKw": 18,
+   "usedKw": 18,
+   "lastCycle": 1207.264,
+   "lastInput": 1207.365,
+   "status": "",
+   "flow": "",
+   "powerStatus": "",
+   "slots": [
+    {
+     "name": "Dust",
+     "stored": 12,
+     "capacity": 12
+    }
+   ]
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `kind`: 96 pressure chamber, 97 stone press (see `/specs`).
+- `status`, `flow`, `powerStatus`: the game's own text when it's waiting or stuck; empty when it's fine.
+- `lastCycle`, `lastInput`: game time of the last finished cycle and the last capsule in.
+- On a big base this is long (hundreds of machines): use `/base/health` to find problems.
+
+### `GET /catchers`
+
+Every capsule catcher: kilograms stored, whether it's full and whether its outlet works.
+
+**Example**
+
+```http
+GET /catchers
+```
+
+**Answer**
+
+```json
+{
+ "storeKg": 100,
+ "catchers": [
+  {
+   "id": 44606,
+   "kg": 215.26,
+   "full": true,
+   "outfeed": true
+  },
+  {
+   "id": 44607,
+   "kg": 134.568,
+   "full": true,
+   "outfeed": true
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `storeKg`: what a catcher holds before it counts as full.
+- `outfeed`: its outlet is connected and moving capsules on.
+
+### `GET /power`
+
+The solar panel types, and every power grid: panels, machines, supply, demand, use, satisfaction and battery charge.
+
+**Example**
+
+```http
+GET /power
+```
+
+**Answer**
+
+```json
+{
+ "panels": {
+  "post": {
+   "name": "Solar post",
+   "peakKw": 3,
+   "batteryKwh": 0,
+   "range": 16
+  },
+  "twin": {
+   "name": "Solar twin",
+   "peakKw": 7.5,
+   "batteryKwh": 4,
+   "range": 24
+  },
+  "tracker": {
+   "name": "Solar tracker",
+   "peakKw": 16,
+   "batteryKwh": 10,
+   "range": 34
+  }
+ },
+ "grids": [
+  {
+   "id": 44430,
+   "panels": 108,
+   "machines": 48,
+   "supplyKw": 1655.03,
+   "demandKw": 736,
+   "usedKw": 736,
+   "peakKw": 1728,
+   "satisfaction": 1,
+   "storedKwh": 578.631,
+   "capacityKwh": 1080
+  },
+  {
+   "id": 44946,
+   "panels": 108,
+   "machines": 48,
+   "supplyKw": 1634.172,
+   "demandKw": 736,
+   "usedKw": 736,
+   "peakKw": 1728,
+   "satisfaction": 1,
+   "storedKwh": 299.045,
+   "capacityKwh": 1080
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `satisfaction`: the share of demand met (1 = all).
+- `storedKwh` / `capacityKwh`: the grid's batteries.
+
+### `GET /base/health`
+
+Is the base round a point working? Lists only real problems: machines the game says are stuck (with its reason), catchers with a dead outlet, robots docked there that aren't cleaning, and power grids short anywhere. Idle machines are only counted.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | A world point (the moon's centre is 0,0,0; its surface is about 2000 m out) |
+| `r` | number | 100 | Radius in metres round the point |
+
+**Example**
+
+```http
+GET /base/health?x=0&y=1992&z=-11&r=150
+```
+
+**Answer**
+
+```json
+{
+ "machines": [],
+ "catchers": [],
+ "robots": [],
+ "shortGrids": [],
+ "here": {
+  "machines": 468,
+  "idleMachines": 324,
+  "catchers": 48,
+  "robots": 0
+ },
+ "problems": 0,
+ "ok": true
+}
+```
+
+**Notes**
+
+- Problem shapes: `machines` `{id, kind, status, flow, power}`; `catchers` `{id, kg, full, outlet}`; `robots` `{dock, number, status, kg}`; `shortGrids` `{id, machines, satisfaction, supplyKw, demandKw, storedKwh}`.
+- `here`: what's within the radius. `ok` is true when `problems` is 0.
+
+### `GET /robots`
+
+Every J.O.O.N.A.S. robot from the game's robot map: its dock, number, owner, status text, position, kilograms carried, bin size and the dust region under it.
+
+**Example**
+
+```http
+GET /robots
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "type": "MoonCleaners.MoonWorld+MapRobot",
+ "count": 120,
+ "robots": [
+  {
+   "dock": 45964,
+   "number": 1,
+   "kind": "Joonas",
+   "owner": "local",
+   "status": "No dusty sector found nearby",
+   "position": [
+    -80.468,
+    1993.248,
+    18.3
+   ],
+   "near": true,
+   "on": true,
+   "kilograms": 16.8,
+   "bin": 60,
+   "region": 48003,
+   "regionComplete": false
+  },
+  {
+   "dock": 45965,
+   "number": 2,
+   "kind": "Joonas",
+   "owner": "local",
+   "status": "Cleaning Sector 14933",
+   "position": [
+    -1052.351,
+    1694.588,
+    -77.264
+   ],
+   "near": true,
+   "on": true,
+   "kilograms": 14.675,
+   "bin": 60,
+   "region": 14933,
+   "regionComplete": false
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `dock` is the robot's structure id. Starter robots have ids over a billion.
+- `near`: close enough to the player for the game to simulate it fully.
 
 ## Build (LunarLink.Api)
 
 Changing the world: structures and belts (check, create, remove), loose capsules, and the player's own build tool.
 
-| Endpoint | What it does |
-|---|---|
-| `POST /structures/check` | Body {kind, pos:[x,y,z], q:[x,y,z,w], support, raised, free, snapped}: the game's own placement check; builds nothing (changes nothing) |
-| `POST /structures/create` | Same body: build it with the game's TryBuildStructure (the player within about 22 m). Returns its id |
-| `POST /structures/remove` | ?ids=1,2,3[&refund=0][&robot=1] : out of the world from anywhere, refund paid unless refund=0; robots only with robot=1. One at a time with a gap |
-| `POST /belts/check` | Body {start, startDir, end, endDir, startStructure, endStructure, startBelt, endBelt}: can this belt be built, its length and price (changes nothing) |
-| `POST /belts/create` | Same body: build the belt (the player within about 22 m). Returns its id |
-| `POST /belts/remove` | ?ids=1,2,3 : belts out with the game's undo, from anywhere, refunded |
-| `POST /canisters/remove` | ?id= : delete one loose capsule (not riding, carried or flying) |
-| `GET /builder` | The player's build tool: placing, ghost kind, valid, reason, plan, what overlaps the preview |
-| `POST /builder/aim` | Body {kind, from:[x,y,z], to:[x,y,z], wheel, free}: pick a kind and aim the real build tool |
-| `POST /builder/place` | Press place on the aimed build tool |
-| `POST /builder/stop` | Put the build tool down |
+### `POST /structures/check`
+
+Ask the game whether a structure could be placed: its own placement check, the one the build tool's blue preview waits for. Builds nothing.
+
+**Body (JSON)**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | int | - | The structure kind (`/kinds?all=1` lists them) |
+| `pos` | [x,y,z] | - | Where it goes, in world coordinates |
+| `q` | [x,y,z,w] | no rotation | Its rotation as a quaternion |
+| `support` | int | -1 | The id of the structure it stands on (a floor or post); -1 for the ground |
+| `raised, free, snapped` | true/false | false | The build tool's own flags: on a raised floor, free placement, snapped to a grid |
+| `hint` | text | - | The build tool's placement hint, if any |
+
+**Example**
+
+```http
+POST /structures/check
+{"kind":101,"pos":[12.5,1992.1,-4],"q":[0,0,0,1],"support":-1}
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "reason": null,
+ "check": {
+  "done": true,
+  "valid": true,
+  "reason": null
+ },
+ "multiLevel": true,
+ "multiLevelReason": null
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+- `"ok": false` with the game's `reason` (for example something in the way, or too steep)
+
+**Notes**
+
+- A POST because it carries a body, but it changes nothing: it works without `allow-writes`.
+- `multiLevel`: whether the game's stacking check accepts it (floors on posts, and so on).
+
+### `POST /structures/create`
+
+Build a structure with the game's own `TryBuildStructure`: the same check, then built and paid for like the build tool would.
+
+Changes the game: needs `allow-writes`.
+
+**Body (JSON)**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | int | - | The structure kind (`/kinds?all=1` lists them) |
+| `pos` | [x,y,z] | - | Where it goes, in world coordinates |
+| `q` | [x,y,z,w] | no rotation | Its rotation as a quaternion |
+| `support` | int | -1 | The id of the structure it stands on (a floor or post); -1 for the ground |
+| `raised, free, snapped` | true/false | false | The build tool's own flags: on a raised floor, free placement, snapped to a grid |
+| `hint` | text | - | The build tool's placement hint, if any |
+
+**Example**
+
+```http
+POST /structures/create
+{"kind":101,"pos":[12.5,1992.1,-4],"q":[0,0,0,1],"support":-1}
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "reason": null,
+ "id": 45012,
+ "check": {
+  "done": true,
+  "valid": true,
+  "reason": null
+ }
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+- `"ok": false` with the game's `reason`; `id` is -1
+
+**Notes**
+
+- The player must be within about 22 m: move them first with `POST /player/modify`.
+- Check with `/structures/check` first; `GET /structures?since=<id>` shows what was just built.
+
+### `POST /structures/remove`
+
+Take structures out of the world from anywhere, without moving the player. The game's normal refund is paid into the team's money unless `refund=0`.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `ids` | ids | - | Comma-separated structure ids |
+| `refund` | 0 | pays | `0`: don't pay the refund |
+| `robot` | 1 | skips robots | `1`: J.O.O.N.A.S. robots (kind 99) may be removed too |
+
+**Example**
+
+```http
+POST /structures/remove?ids=41001
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "removed": 1,
+ "skipped": 0,
+ "missing": 0,
+ "left": 0,
+ "refund": 12.5
+}
+```
+
+**Notes**
+
+- **Remove one at a time with about 0.25 s between.** The game's removal costs about 15 ms after a pause but 100-130 ms straight after another; a batch freezes the game.
+- `skipped`: robots left because `robot=1` wasn't given. `missing`: ids that weren't there. `ok` is false when anything asked for is still standing.
+
+### `POST /belts/check`
+
+Ask the game whether a belt can be built between two points: whether it's routable, its length and its price. Builds nothing.
+
+**Body (JSON)**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `start, end` | [x,y,z] | - | Where the belt starts and ends |
+| `startDir, endDir` | [x,y,z] | forward | Its direction at each end |
+| `startStructure, endStructure` | int | -1 | The machine or catcher port it connects to at each end, by structure id |
+| `startBelt, endBelt` | int | -1 | The belt it continues from or into, by belt id |
+| `replaces` | int | -1 | A belt this one replaces |
+| `startUp, endUp` | [x,y,z] | away from the moon's centre | The up direction at each end |
+
+**Example**
+
+```http
+POST /belts/check
+{"start":[10,2000,-4],"startDir":[1,0,0],"end":[20,2000,-4],"endDir":[1,0,0]}
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "reason": null,
+ "routable": true,
+ "length": 10.02,
+ "price": "5.01"
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+- `"ok": false` with the game's `reason`
+
+**Notes**
+
+- Works without `allow-writes`: it changes nothing.
+- `price` is a string (the game's decimal). `/kit` has the limits: length, radius, slope, height.
+
+### `POST /belts/create`
+
+Build a belt with the game's own `TryBuildConveyor`, paid for like the build tool would.
+
+Changes the game: needs `allow-writes`.
+
+**Body (JSON)**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `start, end` | [x,y,z] | - | Where the belt starts and ends |
+| `startDir, endDir` | [x,y,z] | forward | Its direction at each end |
+| `startStructure, endStructure` | int | -1 | The machine or catcher port it connects to at each end, by structure id |
+| `startBelt, endBelt` | int | -1 | The belt it continues from or into, by belt id |
+| `replaces` | int | -1 | A belt this one replaces |
+| `startUp, endUp` | [x,y,z] | away from the moon's centre | The up direction at each end |
+
+**Example**
+
+```http
+POST /belts/create
+{"start":[10,2000,-4],"startDir":[1,0,0],"end":[20,2000,-4],"endDir":[1,0,0]}
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "reason": null,
+ "id": 25512
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+- `"ok": false` with the game's `reason`
+
+**Notes**
+
+- The player must be within about 22 m: move them first with `POST /player/modify`.
+
+### `POST /belts/remove`
+
+Take belts out with the game's own undo, from anywhere; the game refunds them itself.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `ids` | ids | - | Comma-separated belt ids (`/belts` lists them) |
+
+**Example**
+
+```http
+POST /belts/remove?ids=25067
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "asked": 1,
+ "missing": 0,
+ "left": 0,
+ "refund": 1.52
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+
+**Notes**
+
+- `refund`: how much the team's money went up.
+
+### `POST /canisters/remove`
+
+Delete one loose capsule lying on the ground.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | - | The capsule's id (`/canisters` lists them) |
+
+**Example**
+
+```http
+POST /canisters/remove?id=32542640
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "kg": 2
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no such canister"}`
+- `{"ok":false,"reason":"canister is riding, carried or flying"}`: only loose ones can go
+
+### `GET /builder`
+
+The player's own build tool: whether it's placing, the kind on it, whether the preview is valid and why not, its placement plan, and what overlaps the preview.
+
+**Example**
+
+```http
+GET /builder
+```
+
+**Answer**
+
+```json
+{
+ "placing": false,
+ "ghostKind": 0,
+ "valid": false,
+ "reason": "",
+ "plan": {},
+ "overlaps": null
+}
+```
+
+**Errors**
+
+- `{"error":"no build tool"}`
+
+**Notes**
+
+- `overlaps`: every collider in a foundation-sized box at the preview, which is what "overlaps another tile" means.
+
+### `POST /builder/aim`
+
+Pick a structure kind on the real build tool and aim it along a ray, as the camera would; the game then makes its own placement preview (stacking included).
+
+Changes the game: needs `allow-writes`.
+
+**Body (JSON)**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | int | - | The structure kind to place |
+| `from, to` | [x,y,z] | - | The aim ray: from a point towards another |
+| `wheel` | number | 0 | The rotate wheel, as the mouse wheel turns it |
+| `free` | true/false | false | Free placement |
+
+**Example**
+
+```http
+POST /builder/aim
+{"kind":101,"from":[10,2006,-4],"to":[12,1992,-4]}
+```
+
+**Answer**
+
+```text
+(the same answer as GET /builder)
+```
+
+**Errors**
+
+- `{"error":"no build tool"}`
+
+**Notes**
+
+- Then `POST /builder/place` presses place; `GET /builder` shows whether the preview is valid first.
+
+### `POST /builder/place`
+
+Press place on the build tool, as aimed by `/builder/aim`.
+
+Changes the game: needs `allow-writes`.
+
+**Example**
+
+```http
+POST /builder/place
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "pressed": true
+}
+```
+
+**Errors**
+
+- `{"error":"aim first"}`
+
+### `POST /builder/stop`
+
+Put the build tool down and cancel any placement.
+
+Changes the game: needs `allow-writes`.
+
+**Example**
+
+```http
+POST /builder/stop
+```
+
+**Answer**
+
+```json
+{
+ "ok": true
+}
+```
+
+**Errors**
+
+- `{"error":"no build tool"}`
 
 ## Player (LunarLink.Api)
 
 The player and the screen: where the player is and moving them, the observer camera, a line of text on screen, and the game's own cleaning at a point.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /player` | The local player: pos, forward, pitch, heading, camera forward |
-| `POST /player/modify` | ?x=&y=&z= : move the player there with the game's teleport (ignored while they're in a vehicle) |
-| `GET /camera` | Which camera draws: the game's or the observer camera, and where it is |
-| `POST /camera/modify` | ?x=&y=&z=&tx=&ty=&tz=[&fov=][&hide=1] : the observer camera there, looking at t; hide=1 stops the game's camera drawing |
-| `POST /camera/remove` | Remove the observer camera and give the game's camera back |
-| `POST /message` | ?text=[&ttl=15][&y=0.5][&size=20] : a line of text on screen; empty text hides it |
-| `POST /clean` | ?x=&y=&z=&r=&a= : the game's own CleanAt round a point |
+### `GET /player`
+
+The local player: position, facing, pitch, heading and where the camera looks.
+
+**Example**
+
+```http
+GET /player
+```
+
+**Answer**
+
+```json
+{
+ "pos": [
+  -19.063,
+  1993.0,
+  -26.29
+ ],
+ "forward": [
+  0.993,
+  0.008,
+  -0.119
+ ],
+ "pitch": 20.88,
+ "lookPitch": 20.88,
+ "heading": [
+  0.993,
+  0.008,
+  -0.119
+ ],
+ "camForward": [
+  0.931,
+  -0.349,
+  -0.107
+ ]
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+
+### `POST /player/modify`
+
+Move the local player with the game's own teleport. They land on the surface above the point.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | A world point (the moon's centre is 0,0,0; its surface is about 2000 m out) |
+
+**Example**
+
+```http
+POST /player/modify?x=10&y=2001&z=-4
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "pos": [
+  10.0,
+  1992.4,
+  -4.0
+ ]
+}
+```
+
+**Errors**
+
+- `{"error":"no local player"}`
+
+**Notes**
+
+- Ignored while the player is in a vehicle.
+- Building needs the player within about 22 m; removing doesn't.
+
+### `GET /camera`
+
+Which camera draws: the game's, or the observer camera with where it is and where it looks.
+
+**Example**
+
+```http
+GET /camera
+```
+
+**Answer**
+
+```json
+{
+ "camera": "game"
+}
+```
+
+**Notes**
+
+- With the observer camera on: `{"camera":"observer","pos":[...],"forward":[...]}`.
+
+### `POST /camera/modify`
+
+Put an observer camera somewhere, looking at a point: a second camera drawn on top of the game's, which stays where it's put while the player moves (for recording). The game's look-at cards are hidden while it's on.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | Where the camera stands |
+| `tx, ty, tz` | number | 0 | The point it looks at |
+| `fov` | number | the game's | Field of view in degrees |
+| `hide` | 1 | - | `1`: the game's own camera stops drawing underneath (cheaper) |
+
+**Example**
+
+```http
+POST /camera/modify?x=40&y=2030&z=-40&tx=0&ty=1992&tz=-11&hide=1
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "camera": "observer",
+ "pos": [
+  40,
+  2030,
+  -40
+ ],
+ "fov": 60
+}
+```
+
+### `POST /camera/remove`
+
+Remove the observer camera and give the view back to the game's camera.
+
+Changes the game: needs `allow-writes`.
+
+**Example**
+
+```http
+POST /camera/remove
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "camera": "game",
+ "mask": -1
+}
+```
+
+### `POST /message`
+
+Show a line of text on screen, in the game's font (for a script's status while it builds). Empty text hides it.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `text` | text | - | The text; empty hides the message |
+| `ttl` | number | 15 | Seconds it stays up; 0 until replaced |
+| `y` | number | 0.5 (or the last one) | Height on screen, 0 bottom to 1 top |
+| `size` | number | 20 (or the last one) | Font size |
+
+**Example**
+
+```http
+POST /message?text=Building row 3 of 12&ttl=30
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "copied": "Label on HUD",
+ "screen": [
+  2560,
+  1440
+ ]
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no on-screen text to copy"}`
+
+### `POST /clean`
+
+Run the game's own `CleanAt` round a point: clears dust there, as the player's sweeping does.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `x, y, z` | number | 0 | A world point (the moon's centre is 0,0,0; its surface is about 2000 m out) |
+| `r` | number | 4 | Radius in metres |
+| `a` | number | 1 | Amount |
+
+**Example**
+
+```http
+POST /clean?x=12&y=1993&z=-4&r=6
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "returned": 37
+}
+```
+
+**Notes**
+
+- `returned`: what the game's `CleanAt` returned.
 
 ## Game (LunarLink.Api)
 
 The session itself: the team's money, the process's threads, and once the game has loaded, MoonFramework's per-save file is backed up (FrameworkBackup).
 
-| Endpoint | What it does |
-|---|---|
-| `GET /game/money` | The team's money |
-| `GET /debug/threads` | Every thread of the game's process: id, state, CPU seconds, when it started (for a hang) |
-| `GET /game/backup` | The last MoonFramework file backup: how many save slots were copied |
+### `GET /game/money`
+
+The team's money.
+
+**Example**
+
+```http
+GET /game/money
+```
+
+**Answer**
+
+```json
+{
+ "money": 1250000.5
+}
+```
+
+### `GET /debug/threads`
+
+Every thread of the game's process as the system sees it: id, state, CPU seconds used and when it started. For a game that hangs but still answers.
+
+**Example**
+
+```http
+GET /debug/threads
+```
+
+**Answer**
+
+```json
+{
+ "threads": [
+  {
+   "id": 316,
+   "state": "Initialized",
+   "cpu": 794.75,
+   "started": "15:38:10"
+  },
+  {
+   "id": 372,
+   "state": "Initialized",
+   "cpu": 0,
+   "started": "15:38:10"
+  }
+ ],
+ "count": 110
+}
+```
+
+**Notes**
+
+- Threads that started late (when quitting, say) or keep using CPU are the ones to look at.
+
+### `GET /game/backup`
+
+The last backup of MoonFramework's per-save file, which LunarLink copies once at every game start (the last 20 kept, in `BepInEx/plugins/LunarLink/framework-backups/`).
+
+**Example**
+
+```http
+GET /game/backup
+```
+
+**Answer**
+
+```json
+{
+ "last": "1 slot file(s) backed up"
+}
+```
 
 ## Host (LunarLink.Api)
 
 Crew games: what the hosted game publishes to Steam, its name, and the players' vehicles.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /lobby` | What the hosted game publishes to Steam: the crew name and every lobby key |
-| `POST /lobby/modify` | ?name= sets the hosted game's name; or ?key=&value= sets one lobby key. Host only |
-| `GET /vehicles` | Every owned vehicle: storage id, owner, garage, type, in the world or stored, price |
-| `POST /vehicles/remove` | ?storage=[&refund=1] : take one owned vehicle away; refund=1 pays its garage price to the team |
+### `GET /lobby`
+
+What your hosted game publishes to Steam: whether you're in a lobby and host, the crew name, privacy, the lobby id and every lobby key.
+
+**Example**
+
+```http
+GET /lobby
+```
+
+**Answer**
+
+```json
+{
+ "inLobby": true,
+ "isHost": true,
+ "crewName": "Moon Crew",
+ "privacy": "InviteOnly",
+ "lobbyId": 109775244470000000,
+ "data": {
+  "game": "moonsweepers",
+  "name": "Moon Crew",
+  "privacy": "2",
+  "state": "shift",
+  "version": "1.0.5"
+ }
+}
+```
+
+### `POST /lobby/modify`
+
+Set your hosted game's name in the server list (the game has no box for it), or set one lobby key directly. Host only.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | - | The new crew name, 1-60 characters. Changes the game's field, every lobby key that held the old name, then refreshes the lobby |
+| `key, value` | text | - | Instead of `name`: set one lobby key |
+
+**Example**
+
+```http
+POST /lobby/modify?name=Night Shift
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "old": "Moon Crew",
+ "name": "Night Shift",
+ "keysChanged": [
+  "name"
+ ]
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"host a game first"}`
+- `{"ok":false,"reason":"name must be 1-60 characters"}`
+
+### `GET /vehicles`
+
+Every owned vehicle (storage id, owner, garage, type, whether it's out in the world, price), the garage's offers, and the team's money.
+
+**Example**
+
+```http
+GET /vehicles
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "owned": [
+  {
+   "storage": "g2-0",
+   "owner": "76561198000000000",
+   "ownerName": "Crewmate",
+   "garage": 2,
+   "vehicle": 1,
+   "inWorld": true,
+   "spawned": true,
+   "price": 1000
+  }
+ ],
+ "offers": [
+  {
+   "vehicle": 0,
+   "price": 300,
+   "summary": "Walk behind it: a 1.35 m sweep and a 100 kg hopper."
+  },
+  {
+   "vehicle": 1,
+   "price": 1000,
+   "summary": "Ride it, fast: a 2 m sweep and a 500 kg hopper."
+  }
+ ],
+ "money": 1250000.5,
+ "revision": 2
+}
+```
+
+### `POST /vehicles/remove`
+
+Take one owned vehicle away (out of the world if it's out); with `refund=1` its garage price is paid to the team.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `storage` | text | - | The vehicle's storage id, as `/vehicles` lists it |
+| `refund` | 1 | no refund | `1`: pay its garage price to the team |
+
+**Example**
+
+```http
+POST /vehicles/remove?storage=g2-0&refund=1
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "despawned": true,
+ "price": 1000,
+ "moneyBefore": 1250000.5,
+ "moneyAfter": 1251000.5,
+ "owner": "76561198000000000"
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no owned vehicle with that storage id"}`
 
 ## Dev (LunarLink.Api)
 
 Reading the game's code from inside the running game: find methods, cross-references, disassembly, fields; and calling a parameterless game method on purpose.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /dev/find` | ?name= : every game method by that name: class, static, parameters, returns, live objects |
-| `GET /dev/xref` | ?find=text[&type=MoonCleaners.X] : game methods whose code uses a string containing text |
-| `GET /dev/dis` | ?type=MoonCleaners.X&method=Name[&n=0][&bytes=8192] : disassembly with its strings and called methods named |
-| `GET /dev/fields` | ?type=MoonCleaners.X : a class's fields with their memory offsets |
-| `GET /dev/name` | ?addr=hex : which known method contains a code address |
-| `POST /dev/call` | ?type=&method= : call a parameterless game method (static, or on every live object of the class) |
+### `GET /dev/find`
+
+Find game methods by name: every class in the game's code with a method of that name, whether it's static or public, its parameters and return type, and how many live objects of the class there are.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | - | The method's exact name |
+
+**Example**
+
+```http
+GET /dev/find?name=StepProduction
+```
+
+**Answer**
+
+```json
+[
+ {
+  "type": "MoonCleaners.MoonWorld",
+  "static": false,
+  "public": true,
+  "params": "Single",
+  "returns": "Void",
+  "live": 1
+ }
+]
+```
+
+**Notes**
+
+- `live`: -1 for a static method or a class that isn't a Unity object.
+
+### `GET /dev/xref`
+
+Find game methods whose code uses a string containing some text: a cross-reference search through the game's machine code.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `find` | text | - | Text the string must contain |
+| `type` | text | every class | Only this class (full name, for example `MoonCleaners.MoonWorld`) |
+
+**Example**
+
+```http
+GET /dev/xref?find=dust&type=MoonCleaners.MoonWorld
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "hits": [
+  {
+   "method": "MoonCleaners.MoonWorld::CargoShortName/1",
+   "text": "\"dust\""
+  },
+  {
+   "method": "MoonCleaners.MoonWorld::CleanLookingChecked/4",
+   "text": "\"Moon section {0} looked clean in its saved cleaning, but {1:0.0}% of its dust is left ...\""
+  }
+ ],
+ "scanned": 1244
+}
+```
+
+**Notes**
+
+- Without `type` it scans every method in the game, which takes a while.
+
+### `GET /dev/dis`
+
+Disassemble a game method: its machine code, with the strings it uses and the methods it calls named. Answers in plain text.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | text | - | The class's full name |
+| `method` | text | - | The method's name |
+| `n` | int | 0 | Which overload, when there are several |
+| `bytes` | int | 8192 | How much code to read |
+
+**Example**
+
+```http
+GET /dev/dis?type=MoonCleaners.MoonWorld&method=StepProduction
+```
+
+**Answer**
+
+```text
+== MoonCleaners.MoonWorld::StepProduction/1 @ 0x6FFFF7850D10
+0000  mov rax,rsp
+0003  push rbx
+0004  push rsi
+...
+00D0  call 00006FFFF7844AC0h                          -> MoonCleaners.MoonWorld::SolvePower/1
+01B6  call 00006FFFF78194D0h                          -> MoonCleaners.MoonWorld::Processor/1
+...
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no type"}`
+- `{"ok":false,"reason":"no such method (2 overloads)"}`: `n` is past the last overload
+
+### `GET /dev/fields`
+
+A class's fields with their memory offsets, in plain text.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | text | - | The class's full name |
+
+**Example**
+
+```http
+GET /dev/fields?type=MoonCleaners.MoonWorld
+```
+
+**Answer**
+
+```text
+0x0  MoonWorld.BeltSpeed
+0x0  MoonWorld.FarRobotStep
+0x0  MoonWorld.RailSnap
+...
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no type"}`
+
+### `GET /dev/name`
+
+Which known game method contains a code address, for reading a crash or a stack.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `addr` | hex | - | The address, with or without `0x` |
+
+**Example**
+
+```http
+GET /dev/name?addr=0x6FFFF7850D30
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "exact": false,
+ "nearestBelow": "MoonCleaners.MoonWorld::StepProduction/1",
+ "offset": 32
+}
+```
+
+**Notes**
+
+- `exact: true` with `name` when the address is a method's start.
+
+### `POST /dev/call`
+
+Call a game method that takes no parameters: a static one, or on every live object of its class. For the game's own developer tools; nothing runs unless asked.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | text | - | The class's full name |
+| `method` | text | - | The method's name |
+
+**Example**
+
+```http
+POST /dev/call?type=MoonCleaners.MoonWorld&method=DevResetDust
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "objects": 1,
+ "returned": [
+  "null"
+ ]
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"no such class"}`
+- `{"ok":false,"reason":"no such method without parameters"}`
+- `"ok": false` with the exception it threw
+
+**Notes**
+
+- A static method answers `{"ok":true,"static":true,"returned":...}`.
 
 ## Help (LunarLink.Api)
 
 Every endpoint and what it does: the core's, each module area's and each plugin's, as JSON and as a searchable page.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /help` | ?path= : every endpoint and what it does (this list) |
-| `GET /help.html` | The same list as a searchable page: open it in a browser |
+### `GET /help`
+
+Every endpoint there is right now, described by whoever serves it: the core's, each module's by area, and each plugin's `HttpHelp()` lines, hot or normal. LunarLink's own come with these details.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `path` | text | - | Only endpoints whose path starts with this |
+
+**Example**
+
+```http
+GET /help?path=/sun
+```
+
+**Answer**
+
+```json
+{
+ "groups": [
+  {
+   "group": "World",
+   "from": "LunarLink.Api",
+   "endpoints": [
+    {
+     "method": "GET",
+     "path": "/sun",
+     "help": "The sun: direction, height, lunar day length, clock"
+    }
+   ]
+  }
+ ]
+}
+```
+
+### `GET /help.html`
+
+The same list as a searchable page, with these details: open it in a browser.
+
+**Example**
+
+```http
+GET /help.html
+```
+
+**Answer**
+
+```text
+(an HTML page)
+```
 
 ## Perf (LunarLink.Perf)
 
 Measuring and fps fixes. Every Harmony patch this module makes is under an id starting with "LunarLink.Perf.", and Stop() takes them all out, so turning the module off (or reloading it) removes every timer and fix it put in. fixes: PowerFix (a faster PowerSystem.Link, and refused capsule offers backed off), AudioFix (machine sound loops off beyond a distance). Their settings are files in BepInEx/plugins/LunarLink/.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /perf` | fps and ms per frame of the timed systems since the last read (read once, wait, read again); with the engine counters on, Unity's own (engineMs) |
-| `POST /perf/engine` | ?on=1\|0 : Unity's own frame counters (frame, scripts, physics, rendering, GPU wait, draw calls) on or off |
-| `POST /perf/timers` | Stopwatches on the game's and MoonFramework's main systems, read through /perf. They cost frame time: reload or disable the module to take them out |
-| `POST /perf/time` | ?type=Full.Name&method=Name/paramCount : a stopwatch on one method, read through /perf |
-| `GET /perf/methods` | ?type=X : the methods a class declares, to pick what to time |
-| `GET /census` | ?top= : every component class counted, with which have per-frame methods |
-| `GET /perf/fixes` | The fps fixes: power (fast link on, offer back-off frames) and audio (silent beyond m metres), with their counters |
-| `POST /perf/fixes/modify` | ?name=power&on=1\|0 / ?name=power&backoff=N / ?name=audio&m=N (0 = off) : change a fix and keep the setting |
+### `GET /perf`
+
+fps and milliseconds per frame since the last read: of the timed systems (`msPerFrame`), and with the engine counters on, Unity's own (`engineMs`).
+
+**Example**
+
+```http
+GET /perf
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "installed": "",
+ "frames": 131,
+ "fps": 25.999,
+ "msPerFrame": {},
+ "engineMs": {
+  "frames": 131,
+  "main thread (whole frame)": 38.247,
+  "player loop": 38.242,
+  "scripts: Update": 19.521,
+  "scripts: LateUpdate": 1.41,
+  "scripts: FixedUpdate": 0.288,
+  "physics": 1.091,
+  "animation begin": 0,
+  "animation end": 0,
+  "rendering (main thread)": 8.498,
+  "waiting on the GPU": 0.005,
+  "render thread waiting on main": 0,
+  "#batches": 0,
+  "#setpass calls": 774,
+  "#draw calls": 0,
+  "#vertices": 32364393
+ }
+}
+```
+
+**Notes**
+
+- Read once to start a window, wait, read again.
+- `installed`: which timers are in (`/perf/timers`, `/perf/time`).
+
+### `POST /perf/engine`
+
+Turn Unity's own frame counters on or off: whole frame, scripts, physics, rendering, GPU wait, draw calls. They cost almost nothing.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `on` | 1\|0 | - | `1` on, `0` off |
+
+**Example**
+
+```http
+POST /perf/engine?on=1
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "engine": true
+}
+```
+
+### `POST /perf/timers`
+
+Stopwatches on the game's and MoonFramework's main per-frame systems, read through `/perf`.
+
+Changes the game: needs `allow-writes`.
+
+**Example**
+
+```http
+POST /perf/timers
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "installed": "MoonWorld.Update, MoonMachineBelt.LateUpdate, ..."
+}
+```
+
+**Notes**
+
+- They patch the game and cost frame time: take them out with `POST /hot/reload?name=LunarLink.Perf` (or turn the module off).
+
+### `POST /perf/time`
+
+A stopwatch on one method, read through `/perf`.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | text | - | The class's full name |
+| `method` | text | - | `Name/paramCount`, as `/perf/methods` lists it |
+
+**Example**
+
+```http
+POST /perf/time?type=MoonCleaners.MoonWorld&method=StepProduction/1
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "timed": "MoonCleaners.MoonWorld.StepProduction/1"
+}
+```
+
+**Errors**
+
+- `"ok": false` with `no type ...` or `no method ... in it or its parents`
+
+**Notes**
+
+- Answers `{"ok":true,"already":true}` when it's already timed.
+
+### `GET /perf/methods`
+
+The methods a class declares, as `Name/paramCount`, to pick one to time.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `type` | text | - | The class's full name |
+
+**Example**
+
+```http
+GET /perf/methods?type=MoonCleaners.MoonWorld
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "type": "MoonCleaners.MoonWorld",
+ "assembly": "Assembly-CSharp",
+ "methods": [
+  "SnapshotDepots/1",
+  "RestoreDepots/1",
+  "RestoreCanisters/1"
+ ]
+}
+```
+
+### `GET /census`
+
+Every component in the scene counted by class, with which classes have per-frame methods. Where the frame might be going.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `top` | int | 40 | How many classes to list, most common first |
+
+**Example**
+
+```http
+GET /census?top=5
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "components": 2914,
+ "classes": 127,
+ "top": [
+  {
+   "type": "UnityEngine.Rendering.Universal.UniversalAdditionalLightData",
+   "n": 500,
+   "calls": ""
+  },
+  {
+   "type": "MoonCleaners.MoonMachineBelt",
+   "n": 444,
+   "calls": "LateUpdate"
+  },
+  {
+   "type": "MoonCleaners.MoonSolarPanelView",
+   "n": 324,
+   "calls": "Update"
+  }
+ ]
+}
+```
+
+### `GET /perf/fixes`
+
+The fps fixes and their counters: power (the fast power link, and the back-off for capsule offers at full lines) and audio (machine sounds silenced beyond a distance).
+
+**Example**
+
+```http
+GET /perf/fixes
+```
+
+**Answer**
+
+```json
+{
+ "power": {
+  "ok": true,
+  "on": true,
+  "installed": true,
+  "fastRuns": 1192,
+  "fastLastMs": 0.07,
+  "fastAvgMs": 0.081,
+  "modRuns": 0,
+  "modAvgMs": 0,
+  "offerBackoff": 4,
+  "offersRun": 659588,
+  "offersSkipped": 846326,
+  "offersTaken": 77118,
+  "reason": null
+ },
+ "audio": {
+  "ok": true,
+  "farMetres": 60,
+  "installed": true,
+  "silenced": 402144,
+  "passed": 10851996,
+  "reason": null
+ }
+}
+```
+
+### `POST /perf/fixes/modify`
+
+Change an fps fix; the setting is kept for the next start.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | power\|audio | - | Which fix |
+| `on` | 1\|0 | - | With `name=power`: the fast power link on or off |
+| `backoff` | int | - | With `name=power`: frames a refused capsule waits before it's offered again |
+| `m` | number | 60 | With `name=audio`: metres beyond which machine sounds stop (0 = off) |
+
+**Example**
+
+```http
+POST /perf/fixes/modify?name=audio&m=80
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "audio": {
+  "ok": true,
+  "farMetres": 80,
+  "installed": true,
+  "silenced": 0,
+  "passed": 0,
+  "reason": null
+ }
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"name=power or name=audio"}`

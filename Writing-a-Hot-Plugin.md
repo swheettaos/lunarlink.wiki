@@ -2,11 +2,13 @@
 
 A hot plugin is a DLL that LunarLink loads from `BepInEx/hot/` and can reload while the game runs: build it, reload
 it, and the game uses the new code within a frame. The same DLL still ships as a normal BepInEx plugin that doesn't need
-LunarLink. You can write a new one from `samples/HelloHot`, or [convert a plugin you already
+LunarLink. You can write a new one from [`samples/HelloHot`](https://github.com/swheettaos/lunarlink/tree/main/samples/HelloHot) ([[Plugin Examples]] has its code and more), or [convert a plugin you already
 have](#converting-an-existing-plugin): it's mostly moving code into `Start`, and writing a `Stop` that undoes it.
 
 LunarLink is optional for your players: the DLL runs as a normal BepInEx plugin without it. In `BepInEx/hot/` with
 LunarLink installed, the same DLL reloads in place, and turning it off unloads it from memory with no restart.
+
+See [[Hot Plugins]] for how loading and reloading work, and [[Plugins with Buildings]] for plugins that add buildings.
 
 ## Start from HelloHot
 
