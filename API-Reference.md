@@ -62,7 +62,6 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | **Game** (LunarLink.Api) | |
 | [`GET /game/money`](#get-gamemoney) | The team's money |
 | [`GET /debug/threads`](#get-debugthreads) | Every thread of the game's process: id, state, CPU seconds, when it started (for a hang) |
-| [`GET /game/backup`](#get-gamebackup) | The last MoonFramework file backup: how many save slots were copied |
 | **Host** (LunarLink.Api) | |
 | [`GET /lobby`](#get-lobby) | What the hosted game publishes to Steam: the crew name and every lobby key |
 | [`POST /lobby/modify`](#post-lobbymodify) | ?name= sets the hosted game's name; or ?key=&value= sets one lobby key. Host only |
@@ -2017,7 +2016,7 @@ POST /clean?x=12&y=1993&z=-4&r=6
 
 ## Game (LunarLink.Api)
 
-The session itself: the team's money, the process's threads, and once the game has loaded, MoonFramework's per-save file is backed up (FrameworkBackup).
+The session itself: the team's money and the process's threads.
 
 ### `GET /game/money`
 
@@ -2076,26 +2075,6 @@ GET /debug/threads
 **Notes**
 
 - Threads that started late (when quitting, say) or keep using CPU are the ones to look at.
-
-### `GET /game/backup`
-
-The last backup of MoonFramework's per-save file, which LunarLink copies once at every game start (the last 20 kept, in `BepInEx/plugins/LunarLink/framework-backups/`).
-
-**What it's for:** Check that LunarLink backed up MoonFramework's per-save file at this start (it keeps the last 20), before trying something risky.
-
-**Example**
-
-```http
-GET /game/backup
-```
-
-**Answer**
-
-```json
-{
- "last": "1 slot file(s) backed up"
-}
-```
 
 ## Host (LunarLink.Api)
 
