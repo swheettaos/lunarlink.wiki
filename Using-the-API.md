@@ -22,7 +22,7 @@ flowchart TD
   K -- no --> E403["403"]
   K -- yes --> W
   B -- no --> W{Moon loaded?}
-  W -- "no, and not /status, /hot/*, /plugins/*" --> NW["no world loaded yet"]
+  W -- "no, and not /status or /hot/*" --> NW["no world loaded yet"]
   W -- yes --> R{An endpoint has this path?}
   R -- yes --> M{Right method?}
   M -- no --> UP["use POST for ..."]
@@ -38,7 +38,7 @@ flowchart TD
 - **Every change is `POST`** and needs `allow-writes`. A request with the wrong method is refused:
   `{"error":"use POST for /structures/remove"}`.
 - **An unknown path** answers with every path there is.
-- **Before a moon is loaded**, only LunarLink's own endpoints (`/status`, `/hot/*`, `/plugins/*`) answer; the rest say
+- **Before a moon is loaded**, only LunarLink's own endpoints (`/status`, `/hot/*`) answer; the rest say
   `{"error":"no world loaded yet"}`.
 
 ## Examples

@@ -17,9 +17,6 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`POST /hot/enable`](#post-hotenable) | ?name= : load and start a hot plugin, and remember it's on |
 | [`POST /hot/disable`](#post-hotdisable) | ?name= : stop and unload a hot plugin, and remember it's off |
 | [`POST /hot/rescan`](#post-hotrescan) | Pick up DLLs added to or removed from BepInEx/hot/ |
-| [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
-| [`POST /plugins/disable`](#post-pluginsdisable) | ?file= : off from the next game start (restart required) |
-| [`POST /plugins/enable`](#post-pluginsenable) | ?file= : on from the next game start (restart required) |
 | **World** (LunarLink.Api) | |
 | [`GET /structures`](#get-structures) | Every structure: id, kind, pos, rotation, support. ?x=&y=&z=&r= within r m of a point; ?kind=1,2; ?since=<id> only newer |
 | [`GET /belts`](#get-belts) | Every belt piece: id, start/end points and directions, length |
@@ -80,6 +77,10 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | **Help** (LunarLink.Api) | |
 | [`GET /help`](#get-help) | ?path= : every endpoint and what it does (this list); &details=1 adds LunarLink's own endpoints' parameters, examples and answers |
 | [`GET /help.html`](#get-helphtml) | The same list as a searchable page, with the details: open it in a browser |
+| **BepPlugins** (LunarLink.Window) | |
+| [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
+| [`POST /plugins/disable`](#post-pluginsdisable) | ?file= : off from the next game start (restart required) |
+| [`POST /plugins/enable`](#post-pluginsenable) | ?file= : on from the next game start (restart required) |
 | **Perf** (LunarLink.Perf) | |
 | [`GET /perf`](#get-perf) | fps and ms per frame of the timed systems since the last read (read once, wait, read again); with the engine counters on, Unity's own (engineMs) |
 | [`POST /perf/engine`](#post-perfengine) | ?on=1\|0 : Unity's own frame counters (frame, scripts, physics, rendering, GPU wait, draw calls) on or off |
@@ -96,7 +97,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 
 ## LunarLink (core)
 
-The core: status, hot plugins and BepInEx plugins.
+The core: status and hot plugins.
 
 ### `GET /status`
 
@@ -330,7 +331,7 @@ POST /hot/disable?name=HelloHot
 
 **Notes**
 
-- Disabling `LunarLink.Api` takes every game endpoint with it; `/status`, `/hot/*` and `/plugins/*` stay, so you can turn it back on.
+- Disabling `LunarLink.Api` takes every game endpoint with it; `/status` and `/hot/*` stay, so you can turn it back on.
 
 ### `POST /hot/rescan`
 
@@ -355,114 +356,6 @@ POST /hot/rescan
  "removed": []
 }
 ```
-
-### `GET /plugins`
-
-The normal BepInEx plugins in `BepInEx/plugins/`: name, GUID, version, file, state and which other plugins need each one.
-
-**Example**
-
-```http
-GET /plugins
-```
-
-**Answer**
-
-```json
-{
- "plugins": [
-  {
-   "name": "LunarLink",
-   "guid": "lunarlink",
-   "version": "0.1.0",
-   "file": "LunarLink/LunarLink.dll",
-   "state": "running",
-   "neededBy": []
-  },
-  {
-   "name": "Moon Framework",
-   "guid": "moonsweepers.framework",
-   "version": "0.7.8",
-   "file": "MoonFramework.dll",
-   "state": "running",
-   "neededBy": []
-  }
- ]
-}
-```
-
-**Notes**
-
-- `state`: `running`, `off from next start`, `off`, or `on from next start`.
-- `file` is what `/plugins/disable` and `/plugins/enable` take.
-
-### `POST /plugins/disable`
-
-Turn a normal BepInEx plugin off from the next game start, by renaming its DLL to `.dll.disabled`. A loaded plugin keeps running until the restart.
-
-Changes the game: needs `allow-writes`.
-
-**Parameters**
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `file` | text | - | The plugin's file as `/plugins` lists it, for example `QuantumConveyors/QuantumConveyors.dll` |
-
-**Example**
-
-```http
-POST /plugins/disable?file=QuantumConveyors/QuantumConveyors.dll
-```
-
-**Answer**
-
-```json
-{
- "ok": true,
- "state": "off from next start",
- "restartRequired": true,
- "note": "restart the game to apply"
-}
-```
-
-**Errors**
-
-- `{"error":"file= is required (as GET /plugins lists it)"}`
-- `"ok": false` with a `reason`: no such plugin, it's already off, another plugin needs it (`... is needed by ...: turn those off first`), or it's LunarLink itself
-
-### `POST /plugins/enable`
-
-Turn a normal BepInEx plugin back on from the next game start (renames `.dll.disabled` back). Turning one back on before restarting needs no restart.
-
-Changes the game: needs `allow-writes`.
-
-**Parameters**
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `file` | text | - | The plugin's file as `/plugins` lists it |
-
-**Example**
-
-```http
-POST /plugins/enable?file=QuantumConveyors/QuantumConveyors.dll
-```
-
-**Answer**
-
-```json
-{
- "ok": true,
- "state": "running",
- "restartRequired": false,
- "note": "back to how the game started it: no restart needed"
-}
-```
-
-**Errors**
-
-- `{"error":"file= is required (as GET /plugins lists it)"}`
-- `"ok": false` with a `reason`: it's already on, or there's no `.dll.disabled` file
 
 ## World (LunarLink.Api)
 
@@ -2532,6 +2425,118 @@ GET /help.html
 ```text
 (an HTML page)
 ```
+
+## BepPlugins (LunarLink.Window)
+
+The normal BepInEx plugins: listed, and turned on or off for the next game start.
+
+### `GET /plugins`
+
+The normal BepInEx plugins in `BepInEx/plugins/`: name, GUID, version, file, state and which other plugins need each one.
+
+**Example**
+
+```http
+GET /plugins
+```
+
+**Answer**
+
+```json
+{
+ "plugins": [
+  {
+   "name": "LunarLink",
+   "guid": "lunarlink",
+   "version": "0.1.0",
+   "file": "LunarLink/LunarLink.dll",
+   "state": "running",
+   "neededBy": []
+  },
+  {
+   "name": "Moon Framework",
+   "guid": "moonsweepers.framework",
+   "version": "0.7.8",
+   "file": "MoonFramework.dll",
+   "state": "running",
+   "neededBy": []
+  }
+ ]
+}
+```
+
+**Notes**
+
+- `state`: `running`, `off from next start`, `off`, or `on from next start`.
+- `file` is what `/plugins/disable` and `/plugins/enable` take.
+
+### `POST /plugins/disable`
+
+Turn a normal BepInEx plugin off from the next game start, by renaming its DLL to `.dll.disabled`. A loaded plugin keeps running until the restart.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `file` | text | - | The plugin's file as `/plugins` lists it, for example `QuantumConveyors/QuantumConveyors.dll` |
+
+**Example**
+
+```http
+POST /plugins/disable?file=QuantumConveyors/QuantumConveyors.dll
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "state": "off from next start",
+ "restartRequired": true,
+ "note": "restart the game to apply"
+}
+```
+
+**Errors**
+
+- `{"error":"file= is required (as GET /plugins lists it)"}`
+- `"ok": false` with a `reason`: no such plugin, it's already off, another plugin needs it (`... is needed by ...: turn those off first`), or it's LunarLink itself
+
+### `POST /plugins/enable`
+
+Turn a normal BepInEx plugin back on from the next game start (renames `.dll.disabled` back). Turning one back on before restarting needs no restart.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `file` | text | - | The plugin's file as `/plugins` lists it |
+
+**Example**
+
+```http
+POST /plugins/enable?file=QuantumConveyors/QuantumConveyors.dll
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "state": "running",
+ "restartRequired": false,
+ "note": "back to how the game started it: no restart needed"
+}
+```
+
+**Errors**
+
+- `{"error":"file= is required (as GET /plugins lists it)"}`
+- `"ok": false` with a `reason`: it's already on, or there's no `.dll.disabled` file
 
 ## Perf (LunarLink.Perf)
 

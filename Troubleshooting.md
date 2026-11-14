@@ -6,7 +6,7 @@
 |---|---|
 | Nothing on port 8765 | The game isn't running, or LunarLink didn't load: look for `LunarLink` in `BepInEx/LogOutput.log` |
 | Nothing until a moon is loaded | By design: LunarLink waits for the game's loading screen to finish (answering during loading froze the game) |
-| `{"error":"no world loaded yet"}` | You're at the main menu: only `/status`, `/hot/*` and `/plugins/*` answer there |
+| `{"error":"no world loaded yet"}` | You're at the main menu: only `/status` and `/hot/*` answer there |
 | `{"error":"writes disabled (no allow-writes file)"}` | Create `BepInEx/plugins/LunarLink/allow-writes` (see [[Settings]]) |
 | `{"error":"use POST for ..."}` | Changes are POST, reads GET (see [[Using the API]]) |
 | Another machine gets 403 | It needs the access key, or none is set (see [[Settings]]) |

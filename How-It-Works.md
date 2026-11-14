@@ -6,10 +6,10 @@ LunarLink is a small **core** plus **hot modules**:
 
 | Part | File | Reloads? | Holds |
 |---|---|---|---|
-| Core | `BepInEx/plugins/LunarLink/LunarLink.dll` | No (game start only) | The HTTP server, the frame pump, the request journal and stuck-frame watcher, the route table, the hot loader, `/status`, `/hot/*`, `/plugins/*` |
+| Core | `BepInEx/plugins/LunarLink/LunarLink.dll` | No (game start only) | The HTTP server, the frame pump, the request journal and stuck-frame watcher, the route table, the hot loader, `/status`, `/hot/*`|
 | `LunarLink.Api` | `BepInEx/hot/` | Yes | Every endpoint area: World, Base, Build, Player, Game, Host, Dev, Help |
 | `LunarLink.Perf` | `BepInEx/hot/` | Yes | Measuring and the fps fixes (it patches the game, so it stands alone) |
-| `LunarLink.Window` | `BepInEx/hot/` | Yes | The F9 window |
+| `LunarLink.Window` | `BepInEx/hot/` | Yes | The F9 window, and the normal BepInEx plugins on or off (`/plugins/*`) |
 | `LunarLink.Update` | `BepInEx/hot/` | Yes | Updates: checking GitHub, installing releases and module builds (`/update/*`). The core keeps only the step that finishes a core update at game start |
 
 ```mermaid
@@ -28,7 +28,8 @@ flowchart TB
 ```
 
 The core only holds what must keep working when something else breaks: the server, the freeze log, and the loader that
-reloads everything else. Everything that tends to change lives in a module.
+reloads everything else. Everything that can live in a module does, so changes rarely need a core update (and the
+restart one needs). Everything that tends to change lives in a module.
 
 ## A request's way through
 
