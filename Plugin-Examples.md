@@ -124,6 +124,144 @@ curl -s 127.0.0.1:8765/hello                           # {"ok":true,"starts":1,"
 ./build.sh --hot HelloHot                              # change something, run it again: starts is now 2
 ```
 
+## WorldHot: a plugin that sets up the world
+
+[`samples/WorldHot`](https://github.com/swheettaos/lunarlink/tree/main/samples/WorldHot) shows what a plugin like
+Mars Sweepers needs to reload mid-game: `StartEarly` (it starts before any world), `WorldLoaded()` and
+`WorldUnloaded()` (a marker object placed in each world and removed when it goes, also right after a mid-game reload),
+its own Unity type (`WorldMarker`, renamed `WorldMarker_hot2` in the next copy) and its counters handed over through
+`Stop()`. `GET /worldhot` reports it all. Its `HotHost` calls the world events itself when it runs as a normal plugin.
+
+```csharp
+// WorldHot: an example of a hot plugin that sets up the world, the way a plugin like Mars Sweepers does. It shows:
+//   StartEarly                  start at game start, before any world (where BepInEx starts normal plugins), so its
+//                               patches are in before a save loads; Start() must not assume a world then
+//   WorldLoaded() / WorldUnloaded()   set the world up and let it go: called each time a save finishes loading and once
+//                               it's gone, and WorldLoaded() also right after Start() when a world is already loaded, so
+//                               a copy reloaded mid-game sets the world up exactly as a fresh load would
+//   its own Unity type          WorldMarker, a MonoBehaviour registered for Il2Cpp; LunarLink renames it in each later
+//                               copy (WorldMarker_hot2...) so copies don't clash, and frees the old one
+//   Stop() -> state             counters handed to the next copy (a real plugin hands over its machines' state)
+using System;
+using System.Collections.Specialized;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
+
+namespace WorldHot
+{
+    public class Main
+    {
+        public static bool StartEarly => true;          // start before any world (LunarLink 1.3+)
+
+        int starts, worldsLoaded, worldsGone; string startedWhere;
+        GameObject marker;                              // what it adds to a world
+
+        public void Start(string state)
+        {
+            if (state != null) { var p = state.Split(','); int.TryParse(p[0], out starts); int.TryParse(p[1], out worldsLoaded); int.TryParse(p[2], out worldsGone); }
+            starts++;
+            startedWhere = UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<MoonCleaners.MoonWorld>()).Length == 0 ? "before any world" : "in a world";
+            if (!ClassInjector.IsTypeRegisteredInIl2Cpp<WorldMarker>()) ClassInjector.RegisterTypeInIl2Cpp<WorldMarker>();
+            Debug.Log($"WorldHot started {startedWhere} (start {starts})");
+        }
+
+        // a world has finished loading (or was already loaded when this copy started): set it up
+        public void WorldLoaded()
+        {
+            worldsLoaded++;
+            marker = new GameObject("WorldHot marker");
+            marker.AddComponent<WorldMarker>();
+            Debug.Log($"WorldHot: world loaded ({worldsLoaded}); marker {marker.GetComponent<WorldMarker>().GetIl2CppType().Name} placed");
+        }
+
+        // the world is gone (the main menu): let go of what was set up in it
+        public void WorldUnloaded()
+        {
+            worldsGone++;
+            if (marker != null) UnityEngine.Object.Destroy(marker);
+            marker = null;
+        }
+
+        public string Stop()
+        {
+            if (marker != null) UnityEngine.Object.Destroy(marker);   // undo what Start and WorldLoaded did
+            marker = null;
+            return starts + "," + worldsLoaded + "," + worldsGone;
+        }
+
+        public void Update() { }
+        public void LateUpdate() { }
+
+        public string[] HttpHelp() => new[] { "GET /worldhot | WorldHot: starts, where it last started, worlds loaded and gone, its marker's type" };
+        public string UpdateFeed() => null;
+
+        public string HandleHttp(string method, string path, NameValueCollection query, string body)
+        {
+            if (path != "/worldhot") return null;
+            string type = null; try { type = marker != null ? marker.GetComponent<WorldMarker>().GetIl2CppType().Name : null; } catch { }
+            return "{\"ok\":true,\"starts\":" + starts + ",\"startedWhere\":\"" + startedWhere + "\",\"worldsLoaded\":" + worldsLoaded
+                + ",\"worldsGone\":" + worldsGone + ",\"marker\":" + (type == null ? "null" : "\"" + type + "\"") + "}";
+        }
+    }
+
+    // its own Unity type: allowed in a hot plugin from LunarLink 1.3 (each copy's is renamed)
+    public class WorldMarker : MonoBehaviour
+    {
+        public WorldMarker(IntPtr ptr) : base(ptr) { }
+    }
+}
+```
+
+```csharp
+// The normal BepInEx way in, so the same DLL ships as a regular plugin: BepInEx loads this class, which runs Main, calls
+// its Update/LateUpdate, and tells it when a world loads or goes (LunarLink does all that for a hot copy, which never
+// runs this class).
+using System;
+using System.Collections.Specialized;
+using BepInEx;
+using BepInEx.Unity.IL2CPP;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
+
+namespace WorldHot
+{
+    [BepInPlugin(Guid, Name, Version)]
+    public sealed class HotHost : BasePlugin
+    {
+        const string Guid = "example.worldhot", Name = "WorldHot", Version = "1.0.0";
+        internal static Main Running;
+
+        public override void Load()
+        {
+            Running = new Main(); Running.Start(null);
+            ClassInjector.RegisterTypeInIl2Cpp<HotHostDriver>();
+            var go = new GameObject(Name); UnityEngine.Object.DontDestroyOnLoad(go); go.AddComponent<HotHostDriver>();
+        }
+
+        public string HandleHttp(string method, string path, NameValueCollection query, string body) => Running?.HandleHttp(method, path, query, body);
+        public string[] HttpHelp() => Running?.HttpHelp();
+        public string UpdateFeed() => Running?.UpdateFeed();
+    }
+
+    public sealed class HotHostDriver : MonoBehaviour
+    {
+        public HotHostDriver(IntPtr ptr) : base(ptr) { }
+        bool inWorld; float nextLook;
+        void Update()
+        {
+            HotHost.Running?.Update();
+            if (Time.realtimeSinceStartup < nextLook) return;                // once a second: a world loaded, or gone
+            nextLook = Time.realtimeSinceStartup + 1f;
+            bool now = UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<MoonCleaners.MoonWorld>()).Length > 0;
+            if (now == inWorld) return;
+            inWorld = now;
+            if (now) HotHost.Running?.WorldLoaded(); else HotHost.Running?.WorldUnloaded();
+        }
+        void LateUpdate() => HotHost.Running?.LateUpdate();
+    }
+}
+```
+
 ## Recipes
 
 ### Hand over structured state
