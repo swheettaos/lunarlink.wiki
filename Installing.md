@@ -38,6 +38,10 @@ has an **Update** button: it's downloaded, checked against the SHA-256 in `modul
 restart. A module built for a newer core than yours says **needs next release** and waits for it. After a core update,
 the game checks once more when it's back, so you get the module builds made since that release.
 
+**Plugins that update themselves:** a plugin that says where its builds are (`UpdateFeed()`, see
+[[Writing a Hot Plugin]]) gets a row on the UPDATES tab too, checked at the same time, from its GitHub releases or any
+public HTTPS address it names.
+
 **By hand:** unzip the new release over the old files with the game closed. Each release's notes say what changed
 ([CHANGELOG](https://github.com/swheettaos/lunarlink/blob/main/CHANGELOG.md)).
 

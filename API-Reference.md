@@ -90,9 +90,9 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /perf/fixes`](#get-perffixes) | The fps fixes: power (fast link on, offer back-off frames) and audio (silent beyond m metres), with their counters |
 | [`POST /perf/fixes/modify`](#post-perffixesmodify) | ?name=power&on=1\|0 / ?name=power&backoff=N / ?name=audio&m=N (0 = off) : change a fix and keep the setting |
 | **Update** (LunarLink.Update) | |
-| [`GET /update`](#get-update) | What LunarLink's updater knows: the running version, the latest release, each module in the module channel, and how far an update got |
-| [`POST /update/check`](#post-updatecheck) | Ask GitHub for LunarLink's latest release and the module channel (only when asked), then read GET /update (changes nothing) |
-| [`POST /update/apply`](#post-updateapply) | Install the latest release (modules reload in place; a new core needs a restart), or ?module=<name>\|all: modules from the channel, reloaded in place. ?force=1 reinstalls the same release |
+| [`GET /update`](#get-update) | What LunarLink's updater knows: the running version, the latest release, each module in the module channel, each plugin with an UpdateFeed(), and how far an update got |
+| [`POST /update/check`](#post-updatecheck) | Ask GitHub for LunarLink's latest release and the module channel, and each plugin's update feed (only when asked), then read GET /update (changes nothing) |
+| [`POST /update/apply`](#post-updateapply) | Install the latest release (modules reload in place; a new core needs a restart), or ?module=<name>\|all: modules from the channel, reloaded in place, or ?plugin=<name>: a plugin's own update (UpdateFeed). ?force=1 reinstalls the same release |
 
 ## LunarLink (core)
 
@@ -2893,6 +2893,7 @@ GET /update
 - `state` (the release): `idle`, `checking`, `up to date`, `available`, `downloading`, `reloading`, `done` (modules reloaded, no restart), `restart` (a new core is in place: restart the game) or `failed` (see `error`).
 - `coreChanged`: known once a release is downloaded: `false` means its modules reloaded in place, `true` that the core changed and the game needs a restart.
 - `channel.modules[].state`: `up to date`, `available` (a newer build from main), `needs core` (built for a newer core: install the next release first), `downloading`, `reloading`, `updated` or `failed`.
+- `plugins`: each plugin that answers `UpdateFeed()`: `name`, `kind` (`hot` or `plugin`), `version`, `latest`, `state` (`checking`, `up to date`, `available`, `downloading`, `reloading`, `updated`, `restart`, `failed`), `from` (where it comes from), `notes`, `error`.
 - The F9 window's UPDATES tab shows the same, with Check for updates and an Update button on each row.
 
 ### `POST /update/check`
@@ -2927,6 +2928,7 @@ Changes the game: needs `allow-writes`.
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `module` | text | - | A module's name (`LunarLink.Api`), or `all`: every module with a newer build. Only builds made for the installed core are taken |
+| `plugin` | text | - | A plugin's name, as `GET /update` lists it under `plugins`: its own update, from where its `UpdateFeed()` says |
 | `force` | 1 | - | Without `module`: install the latest release even when it's the version already running (a repair) |
 
 **Example**

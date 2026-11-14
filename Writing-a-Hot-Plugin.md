@@ -84,6 +84,7 @@ reference to LunarLink.
 | `string HandleHttp(string method, string path, NameValueCollection query, string body)` | no | For each request no LunarLink route answered. Return JSON, or `null` for "not mine" |
 | `string[] HttpHelp()` | no | One line per endpoint, `"GET /path?x= \| what it does"`, for `/help`, `/help.html` and the API tab |
 | `static void Boot()` | no | Once, at game start, from the first copy. The only place to register MoonFramework buildings and cargo |
+| `string UpdateFeed()` | no | When the player checks for updates: where your builds are (see [Letting it update itself](#letting-it-update-itself)) |
 
 State crosses as a string because each copy has its own versions of your types; only .NET's, the game's, Unity's and
 MoonFramework's types are shared between copies.
@@ -124,6 +125,63 @@ Build it once more and give players the same DLL, in `BepInEx/plugins/<YourName>
 On your own machine, never have it in both folders: BepInEx would load the `plugins/` copy at start, and LunarLink
 refuses a hot copy of a plugin BepInEx already loaded (it says which to turn off). F9's BEPINEX PLUGINS tab turns the
 `plugins/` copy off for the next start.
+
+## Letting it update itself
+
+LunarLink can update your plugin from the game, the same way it updates itself: F9's UPDATES tab shows a row for it,
+**Update** installs the newer version, and a hot plugin reloads in place with no restart (a normal plugin needs one).
+Your plugin only says where its builds are, with one more public method, found by name like the others:
+
+```csharp
+public string UpdateFeed() => "github:you/yourplugin";
+```
+
+Put it on the class LunarLink starts (`Main`) and, so it works when the plugin is installed normally too, on the
+`BepInPlugin` class (`HotHost`). It's optional: without it, nothing changes.
+
+**Where the builds can be: any public HTTPS address.** GitHub isn't required; it's only the shortest way to say it.
+
+| `UpdateFeed()` answers | LunarLink reads |
+|---|---|
+| `"github:you/yourplugin"` | That repo's **latest GitHub release**: the version is its tag (`v1.2.3`), the notes are its text, the file is its `.zip` (or a `.dll` named like your plugin's). GitHub publishes each file's SHA-256, which is checked |
+| `"https://example.com/yourplugin/update.json"` | An **update file you host anywhere public** (your site, GitHub Pages, any static host; not a page behind a login): the version, notes and the file's address and SHA-256 |
+| `null` | No updates |
+
+The update file, for a plugin of one DLL (or a zip holding it):
+
+```json
+{
+  "version": "1.2.3",
+  "notes": "Fixes the cap for robots.",
+  "url": "https://example.com/yourplugin/YourPlugin-1.2.3.zip",
+  "sha256": "9f2c0e...the file's SHA-256, lower case"
+}
+```
+
+For a plugin split into **modules** (several DLLs that each reload on their own), list each file:
+
+```json
+{
+  "version": "1.3.0",
+  "notes": "New Stats module.",
+  "files": [
+    { "name": "YourPlugin.dll",       "url": "https://example.com/yourplugin/YourPlugin.dll",       "sha256": "..." },
+    { "name": "YourPlugin.Stats.dll", "url": "https://example.com/yourplugin/YourPlugin.Stats.dll", "sha256": "..." }
+  ]
+}
+```
+
+`sha256sum YourPlugin-1.2.3.zip` (Linux) or `Get-FileHash YourPlugin-1.2.3.zip` (PowerShell) gives the SHA-256.
+
+**What LunarLink checks, and what it won't do:**
+
+- It only looks when the player presses **Check for updates** (or `POST /update/check`), and installs only when they
+  press **Update**. The row shows where the update comes from.
+- The version is compared with yours: your `[BepInPlugin]` version (the one in `HotHost`), or the assembly's.
+- Every download is HTTPS and must match its SHA-256, or nothing is installed.
+- It installs **only your plugin's own DLLs**: your DLL's name, or names starting with `YourPlugin.` (from the zip,
+  only the folder holding your DLL). A hot plugin's go into `BepInEx/hot/` and it reloads; a normal plugin's DLL is
+  swapped for the next start, as LunarLink swaps its own core.
 
 ## When something's wrong
 

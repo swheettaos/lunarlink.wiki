@@ -15,6 +15,7 @@ number handed from each copy to the next.
 //   Start(state) / Stop()      start, and undo everything Start did (here: a Harmony patch), handing on what to keep
 //   Update() / LateUpdate()    every frame (no MonoBehaviour of your own while it's loaded hot)
 //   HandleHttp / HttpHelp      endpoints of its own, described for /help
+//   UpdateFeed                 where its builds are, so LunarLink can update it (optional)
 // HotHost.cs makes the same DLL a normal BepInEx plugin for players.
 using System.Collections.Specialized;
 using System.Reflection;
@@ -53,6 +54,11 @@ namespace HelloHot
         static void AfterStep() => productionSteps++;
 
         public string[] HttpHelp() => new[] { "GET /hello | HelloHot: how many times it started, frames and production steps since its last start" };
+
+        // Where this plugin's builds are, so LunarLink can update it from F9's UPDATES tab (optional; null = no updates):
+        //   "github:you/yourplugin"                      your GitHub repo's latest release (its .zip)
+        //   "https://example.com/yourplugin/update.json" any public HTTPS address of an update file (version, file, SHA-256)
+        public string UpdateFeed() => null;
 
         public string HandleHttp(string method, string path, NameValueCollection query, string body)
         {
@@ -97,6 +103,7 @@ namespace HelloHot
         // so a mod serving HTTP can pass requests on to the plugin when it's installed the normal way too
         public string HandleHttp(string method, string path, NameValueCollection query, string body) => Running?.HandleHttp(method, path, query, body);
         public string[] HttpHelp() => Running?.HttpHelp();
+        public string UpdateFeed() => Running?.UpdateFeed();
     }
 
     public sealed class HotHostDriver : MonoBehaviour
@@ -212,6 +219,22 @@ static void After() { /* runs after every production step */ }
 ```
 
 If a patch is still in after `Stop()`, LunarLink takes it out and lists it as a leftover in `/hot/list`.
+
+### Update itself
+
+One method; LunarLink does the rest (check, SHA-256, install, reload). On `Main`, and the same on `HotHost` so it
+works when installed normally:
+
+```csharp
+// your GitHub repo's latest release (its .zip)
+public string UpdateFeed() => "github:you/yourplugin";
+
+// or an update file on any public HTTPS host
+public string UpdateFeed() => "https://example.com/yourplugin/update.json";
+```
+
+`update.json` names the version, notes, and the file with its SHA-256 (or several files, for a plugin made of
+modules): see [[Writing a Hot Plugin]] ("Letting it update itself").
 
 ### Buildings
 
