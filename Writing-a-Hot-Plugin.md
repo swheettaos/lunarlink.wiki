@@ -2,7 +2,11 @@
 
 A hot plugin is a DLL that LunarLink loads from `BepInEx/hot/` and can reload while the game runs: build it, reload
 it, and the game uses the new code within a frame. The same DLL still ships as a normal BepInEx plugin that doesn't need
-LunarLink. [`samples/HelloHot`](https://github.com/swheettaos/lunarlink/tree/main/samples/HelloHot) is a working example and the place to start; [[Plugin Examples]] has its code and more. See [[Hot Plugins]] for how loading and reloading work, and [[Plugins with Buildings]] for plugins that add buildings.
+LunarLink. You can write a new one from `samples/HelloHot`, or [convert a plugin you already
+have](#converting-an-existing-plugin): it's mostly moving code into `Start`, and writing a `Stop` that undoes it.
+
+LunarLink is optional for your players: the DLL runs as a normal BepInEx plugin without it. In `BepInEx/hot/` with
+LunarLink installed, the same DLL reloads in place, and turning it off unloads it from memory with no restart.
 
 ## Start from HelloHot
 
@@ -23,6 +27,43 @@ LunarLink. [`samples/HelloHot`](https://github.com/swheettaos/lunarlink/tree/mai
 A plugin in another repo builds against the game's DLLs the same way: copy [`Directory.Build.props`](https://github.com/swheettaos/lunarlink/blob/main/Directory.Build.props) from the repo (it holds
 the references), build, copy the `.dll` and `.pdb` into `BepInEx/hot/`, and reload with F9 or
 `POST /hot/reload?name=<YourName>`.
+
+## Converting an existing plugin
+
+A normal BepInEx plugin does its work in `Load()` and never expects to stop. To make it hot, split it in two: a plain
+`Main` class that starts and stops, and a thin `BepInPlugin` host that only runs in the normal build.
+
+| In the normal plugin | In the hot plugin |
+|---|---|
+| The work in `BasePlugin.Load()` | Moves to `Main.Start(string state)`, which runs once a moon has loaded |
+| Nothing undoes it | `Main.Stop()` undoes **all** of it, in reverse |
+| A MonoBehaviour of your own (`ClassInjector`, `AddComponent<T>()`) for `Update` | `Main.Update()` and `Main.LateUpdate()`: LunarLink calls them every frame |
+| `Harmony.CreateAndPatchAll(...)` | `harmony = new Harmony(Id); harmony.PatchAll(...)` in `Start`, `harmony.UnpatchSelf()` in `Stop` |
+| Static fields that live for the whole game | Fields on `Main`; what must survive a reload is returned by `Stop()` as a string (JSON) and read back in `Start(state)` |
+| `Log` from `BasePlugin` | `Logger.CreateLogSource(name)` in `Start`, `Logger.Sources.Remove(log)` in `Stop` |
+| `Config.Bind(...)` | `new ConfigFile(path, true)` in `Start` (the `BepInPlugin`'s `Config` exists only in the normal build) |
+| `Moon.RegisterBuilding(...)` / cargo in `Load()` | `static void Boot()` on `Main` (see rule 4 below) |
+| Event subscriptions, UI listeners, GameObjects | Made in `Start`, removed or destroyed in `Stop` |
+
+The steps:
+
+1. **Copy `HotHost.cs`** from `samples/HelloHot` into your project and change the three names at its top. It becomes the
+   `BepInPlugin` class: it creates `Main`, calls `Start(null)` (call your `Boot()` just before it, if you have one),
+   and drives `Update()` from its own MonoBehaviour - in the normal build only.
+2. **Move your plugin class's work into `Main`**, following the table. Remove the old `[BepInPlugin]` attribute, so
+   `HotHost` is the only one.
+3. **Write `Stop()`** by reading `Start()` from the bottom up: every patch, subscription, object and thread it made gets
+   undone. This is the whole job; the [rules](#the-rules) list what's easy to miss.
+4. **Build it into `BepInEx/hot/`**, turn it on (F9 or `POST /hot/enable?name=`), and take the normal copy out of
+   `BepInEx/plugins/` for now (F9's BEPINEX PLUGINS tab, then restart once).
+5. **Reload it ten times** (`POST /hot/reload?name=`) and check `GET /hot/list?gc=1`: no `leftovers`, `oldCopiesAlive`
+   0 or 1, and the plugin still behaves. If it doesn't, `Stop()` missed something.
+
+Players keep installing it exactly as before: the same DLL in `BepInEx/plugins/` runs through `HotHost`.
+
+How big the change is depends on how much the plugin hooks into: a plugin that patches a few methods converts in an hour.
+One with hundreds of placed MoonFramework buildings also needs its machines handed over on a reload (see rule 4); done
+that way, a plugin with 400+ placed buildings reloads in about a tenth of a second with every building's state kept.
 
 ## The contract
 

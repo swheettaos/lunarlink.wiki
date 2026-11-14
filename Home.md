@@ -1,33 +1,72 @@
 # LunarLink
 
-LunarLink is a BepInEx (IL2CPP) plugin for **Moon Sweepers**. It does two things:
+LunarLink is a framework for **Moon Sweepers** plugins that reload while the game runs (BepInEx 6, IL2CPP).
 
-- **An HTTP API into the running game.** Read the world (structures, belts, terrain, capsules, production, power,
-  robots), change it (build, remove, move the player and the camera), check whether a base is working, host crew games,
-  measure performance and read the game's own code - from a script, a browser or another tool.
-- **Plugins that reload while the game runs.** Put a DLL in `BepInEx/hot/`, rebuild it, and the game uses the new code
-  within a frame - no restart. The same DLL still ships as a normal BepInEx plugin.
+- **Hot reloading.** Write a new plugin, or [convert one you have](Writing-a-Hot-Plugin#converting-an-existing-plugin),
+  to a short contract. Put it in `BepInEx/hot/`, rebuild it, and the game uses the new code within a frame - no
+  restart, no reloading the save. Its patches, endpoints and state carry across.
+- **LunarLink is optional.** A plugin written to the hot contract is still a normal BepInEx plugin: players install it in
+  `BepInEx/plugins/` and it runs without LunarLink. Put the same DLL in `BepInEx/hot/` with LunarLink installed and it
+  becomes hot: it reloads in place.
+- **Off means gone.** Turning a hot plugin off stops it and **unloads it from memory**: its code, patches, endpoints and
+  objects are gone, with no restart. BepInEx itself can only skip a plugin at the next start, and its code stays loaded
+  until then.
+- **LunarLink is built the same way.** Its own features are hot modules: `LunarLink.Api` (the endpoints),
+  `LunarLink.Perf` (measuring and fps fixes) and `LunarLink.Window` (F9). Reload one, or turn it off and it leaves
+  memory too - turn off the API and only the core's `/status`, `/hot/*` and `/plugins/*` still answer.
+- **Your regular plugins too.** F9 and `/plugins` list every normal BepInEx plugin with its version and what needs it,
+  and turn it on or off for the next start, without moving files by hand.
+- **An HTTP gateway into the running game**, built from hot plugins itself. Read the world (structures, belts, terrain,
+  capsules, production, power, robots), change it (build, remove, move the player and the camera), check whether a base
+  is working, host crew games, measure performance and read the game's own code - from a script, a browser or another
+  tool. Any plugin, hot or normal, can add its own endpoints.
 
 An in-game window (**F9**) shows the hot plugins, turns normal BepInEx plugins on or off, and lists every endpoint.
 
-## The pieces
+## How it fits together
 
 ```mermaid
 flowchart LR
-  you["Your script,<br/>browser or tool"] -- "HTTP on :8765" --> core
-  subgraph game["Moon Sweepers, with BepInEx"]
-    core["LunarLink core<br/>server · frame pump · route table · hot loader"]
-    core --> api["LunarLink.Api<br/>the endpoints"]
-    core --> perf["LunarLink.Perf<br/>measuring, fps fixes"]
-    core --> win["LunarLink.Window<br/>the F9 window"]
-    core --> mine["Your hot plugins<br/>BepInEx/hot/"]
-    api --> world[("The game: world,<br/>buildings, robots")]
-    perf --> world
-    mine --> world
+  client["Your script,<br/>browser or tool"]
+  subgraph core["LunarLink core · loads once"]
+    direction TB
+    server["HTTP server<br/>+ frame pump"]
+    routes["Route table<br/>method · allow-writes · /help"]
+    loader["Hot loader"]
+    server --> routes
   end
+  subgraph hot["BepInEx/hot/ · reloads in place"]
+    direction TB
+    mods["LunarLink.Api · .Perf · .Window<br/>LunarLink's own endpoints, F9"]
+    yours["Your hot plugin<br/>Start · Stop · Update<br/>HandleHttp · HttpHelp"]
+  end
+  subgraph normal["BepInEx/plugins/ · loads once"]
+    np["A normal BepInEx plugin<br/>public HandleHttp · HttpHelp"]
+  end
+  game[("The game<br/>MoonFramework · Harmony")]
+  client -- "HTTP :8765" --> server
+  routes -- "its endpoints" --> mods
+  routes -- "a path no endpoint has" --> yours
+  yours -- "null: not mine" --> np
+  loader -. "Start(state) · Stop() · Update()" .-> hot
+  mods --> game
+  yours --> game
+  np --> game
 ```
 
-The core loads once, at game start. Everything to its right is a hot plugin: it reloads in place while you play.
+There are three ways to hook in:
+
+1. **A hot plugin** in `BepInEx/hot/`: `Start(state)` and `Stop()`, optionally `Update()`, `HandleHttp`, `HttpHelp`
+   and `Boot()`. LunarLink drives it every frame, hands state across reloads and passes it any request no endpoint
+   took. It needs no reference to LunarLink.
+2. **A normal BepInEx plugin** in `BepInEx/plugins/`: give its plugin class a public `string HandleHttp(string method,
+   string path, NameValueCollection query, string body)` (return `null` for "not mine") and `string[] HttpHelp()`.
+   Its endpoints answer and show in `/help` and F9; it doesn't reload, but F9 turns it on or off for the next start.
+3. **Both at once**: write it as a hot plugin and add a small host class ([[Plugin Examples]]), so players
+   run it as a normal plugin and you reload it hot while you work. Its endpoints answer the same either way.
+
+Every endpoint, LunarLink's own included, goes through the same route table, the same `allow-writes` check and the
+same `/help` list.
 
 ## Your first five minutes
 
@@ -43,12 +82,13 @@ The core loads once, at game start. Everything to its right is a hot plugin: it 
 
 | If you want to | Read |
 |---|---|
+| Reload plugins without restarting | [[Hot Plugins]] |
+| Make a plugin you have hot | [[Writing a Hot Plugin]] (Converting an existing plugin) |
+| Write your own hot plugin | [[Writing a Hot Plugin]], with code in [[Plugin Examples]] |
 | Install it | [[Installing]] |
 | Change the port, open it to another machine, allow changes | [[Settings]] |
 | Call the API from a script or a browser | [[Using the API]] |
 | Look up an endpoint | [[API Reference]] (or the searchable page on the [docs site](https://swheettaos.github.io/lunarlink/api.html)) |
-| Reload plugins without restarting | [[Hot Plugins]] |
-| Write your own hot plugin | [[Writing a Hot Plugin]], with code in [[Plugin Examples]] |
 | Use the in-game window | [[The F9 Window]] |
 | Find out why the frame rate dropped | [[Performance Tools]] |
 | Fix something that went wrong | [[Troubleshooting]] |

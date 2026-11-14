@@ -4,6 +4,9 @@ A hot plugin is a DLL that LunarLink loads from **`BepInEx/hot/`** and can reloa
 endpoints, its fps fixes and the F9 window are hot plugins themselves (`LunarLink.Api`, `LunarLink.Perf`,
 `LunarLink.Window`), and any plugin written to a few rules can be one (see [[Writing a Hot Plugin]]).
 
+LunarLink is optional for the people who use your plugin: a hot plugin is still a normal BepInEx plugin, and runs
+without LunarLink from `BepInEx/plugins/`. It's hot only when it's in `BepInEx/hot/` with LunarLink installed.
+
 ## Why a separate folder
 
 BepInEx loads every DLL under `BepInEx/plugins/` at game start, once, for good. A hot DLL there would run twice (once
@@ -20,7 +23,7 @@ to the folder stays **off** until you turn it on, so nothing runs just because a
 |---|---|
 | `running` | Loaded and started |
 | `loaded` | Loaded, waiting for a moon to load before it starts |
-| `disabled` | Off: not loaded, now or at the next start |
+| `disabled` | Off: not loaded, now or at the next start. Turning a running plugin off **unloads it from memory**: its code, patches and endpoints are gone, no restart needed |
 | `failed` | It didn't load or start; the error says why. Nothing of it runs |
 
 ```mermaid
