@@ -88,6 +88,9 @@ curl -s -X POST $API/belts/create -d '{"start":[10,2000,-4],"startDir":[1,0,0],"
 curl -s "$API/belts?x=15&y=2000&z=-4&r=8"
 ```
 
+Whole jobs step by step (filming with the observer camera, building, finding why a base stopped, clearing dust,
+measuring fps, hosting): [[API Recipes]].
+
 ## Good to know
 
 - **Requests run on the game's main thread**, at most about 8 ms of them a frame. A big request (every structure on a

@@ -93,6 +93,7 @@ same `/help` list.
 | Install it | [[Installing]] |
 | Change the port, open it to another machine, allow changes | [[Settings]] |
 | Call the API from a script or a browser | [[Using the API]] |
+| Do a whole job (film a base, build by script, find what's wrong) | [[API Recipes]] |
 | Look up an endpoint | [[API Reference]] (or the searchable page on the [docs site](https://swheettaos.github.io/lunarlink/api.html)) |
 | Use the in-game window | [[The F9 Window]] |
 | Update LunarLink, or let your plugin update itself | [[Updates]] |

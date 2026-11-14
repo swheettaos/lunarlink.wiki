@@ -5,6 +5,7 @@
 - [[Settings]]
 - [[Using the API]]
 - [[API Reference]]
+- [[API Recipes]]
 - [[The F9 Window]]
 - [[Updates]]
 - [[Performance Tools]]

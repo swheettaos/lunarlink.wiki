@@ -3,7 +3,8 @@
 Every endpoint LunarLink itself serves, by area, with its parameters, an example and a real answer from a running game
 (cut to a couple of items). The [docs site](https://swheettaos.github.io/lunarlink/api.html) has the same as a
 searchable page. In the game, `GET /help` and `/help.html` also list the endpoints of any plugin
-that adds its own. See [[Using the API]] for the pattern and examples.
+that adds its own. Each endpoint says what it does and **what it's for**. See [[Using the API]] for the pattern, and [[API Recipes]] for
+whole jobs step by step.
 
 Which module serves an area: `LunarLink` is the core; the areas in brackets come from the hot modules
 `LunarLink.Api` and `LunarLink.Perf` (see [[How It Works]]).
@@ -104,6 +105,8 @@ The core: status and hot plugins.
 
 Whether LunarLink is up, which build is running and whether a moon is loaded. It answers at the main menu too, so a script can wait on it.
 
+**What it's for:** The first call of any script: wait until it answers with `world: true` before doing anything else, and compare `version` with `installed-version` to know whether the game is running the build you installed.
+
 **Example**
 
 ```http
@@ -132,6 +135,8 @@ GET /status
 ### `GET /hot/list`
 
 Every DLL in `BepInEx/hot/`: its state, the loaded build's time, whether a newer build is on disk, its error, leftovers and the old copies still in memory.
+
+**What it's for:** See whether your plugins are running, which failed and why, and whether a newer build is waiting on disk. With `?gc=1`, check that reloads don't pile up old copies in memory (`oldCopiesAlive` should stay 0 or 1).
 
 **Parameters**
 
@@ -197,6 +202,8 @@ GET /hot/list?gc=1
 
 Reload a hot plugin from the build on disk now: the old copy's `Stop()`, then the new copy's `Start(state)` with what it handed over. Turns the plugin on if it was off.
 
+**What it's for:** The heart of the edit-build-reload loop: after building a plugin into `BepInEx/hot/`, call this and the game runs the new code within a frame. `./build.sh --hot` calls it for you; `?all=1` picks up everything you rebuilt.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -246,6 +253,8 @@ POST /hot/reload?name=HelloHot
 
 Load and start a hot plugin, and remember in `hot.json` that it's on.
 
+**What it's for:** Turn on a plugin you dropped into `BepInEx/hot/` (new DLLs start off), or one you turned off. It's remembered across restarts.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -291,6 +300,8 @@ POST /hot/enable?name=HelloHot
 ### `POST /hot/disable`
 
 Stop a hot plugin and unload it from memory, and remember in `hot.json` that it's off. Its code, patches and endpoints leave the game; no restart.
+
+**What it's for:** Take a plugin out of the game completely while it runs: its code, patches and endpoints leave memory. Handy to rule a plugin out when hunting a problem, without restarting.
 
 Changes the game: needs `allow-writes`.
 
@@ -338,6 +349,8 @@ POST /hot/disable?name=HelloHot
 
 Look at `BepInEx/hot/` again: DLLs added since are listed (and stay off until enabled), DLLs removed are stopped and unloaded.
 
+**What it's for:** After copying DLLs into or out of `BepInEx/hot/` by hand, make LunarLink notice them without restarting.
+
 Changes the game: needs `allow-writes`.
 
 **Example**
@@ -365,6 +378,8 @@ What's in the world, read only: structures, belts, stations, terrain, capsules, 
 ### `GET /structures`
 
 Every structure in the world: id, kind, position, rotation, what it stands on and what it stores. Filter it: on a big base the full list is thousands of entries.
+
+**What it's for:** Find what's built where: everything near a point (`x,y,z,r`), only one kind (`kind=99`: the robots), or only what a script just built (`since=`). Almost every build or clean-up script starts here.
 
 **Parameters**
 
@@ -435,6 +450,8 @@ GET /structures?x=0&y=1992&z=-11&r=20
 
 Every belt piece: id, start and end points with their directions, and length.
 
+**What it's for:** Every belt with its ends and directions: for mapping a base's lines, finding a belt to extend or remove, or checking a script's belts.
+
 **Example**
 
 ```http
@@ -499,6 +516,8 @@ GET /belts
 ### `GET /stations`
 
 The stations (the big depots): index, name, position and their conveyor intake sockets.
+
+**What it's for:** Where the stations are and their conveyor intake sockets: the points to run belts into.
 
 **Example**
 
@@ -591,6 +610,8 @@ GET /stations
 
 Every collider of a station as the 8 corners of its box: what's solid there.
 
+**What it's for:** The solid parts of a station as boxes: what a building or belt next to it must not overlap.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -626,6 +647,8 @@ GET /stations/shape?index=0
 ### `GET /stations/footprint`
 
 Where a station's building really is: rays straight down onto its colliders on a grid, as world points.
+
+**What it's for:** Where a station's building really stands on the ground, as points, so a script can plan floors and belts right up to it without guessing from its centre.
 
 **Parameters**
 
@@ -665,6 +688,8 @@ GET /stations/footprint?index=0&step=4
 ### `GET /terrain`
 
 Ground heights on a square grid round a point, in the point's own frame: east, north and up from the moon's centre.
+
+**What it's for:** The ground's height on a grid round a point, before building: to find flat spots, plan posts and raised floors over slopes, or check a belt's slope.
 
 **Parameters**
 
@@ -710,6 +735,8 @@ GET /terrain?x=-19&y=1993&z=-26&half=5&step=2
 ### `GET /canisters`
 
 Capsules near a point (dust, sand, stone): cargo, kilograms, whether each is riding a belt or carried; and totals for the whole moon.
+
+**What it's for:** See capsules near a point (cargo, weight, riding a belt or lying loose) and the moon's totals: whether a line is moving, or where capsules pile up.
 
 **Parameters**
 
@@ -767,6 +794,8 @@ GET /canisters?x=0&y=1992&z=-11&radius=30
 
 Structure kinds: the ones standing in the world, or with `all=1` every kind the game defines. Name, prefab, price, footprint, height, reach and ports.
 
+**What it's for:** The names, prices, footprints, heights and ports of every structure kind: what a build script needs to choose and place pieces. `all=1` includes kinds not yet built.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -822,6 +851,8 @@ GET /kinds?all=1
 
 The conveyor kit's limits: shortest and longest belt, tightest radius, steepest slope, lowest and highest point, and the price per metre.
 
+**What it's for:** The belt rules: shortest and longest belt, tightest turn, steepest slope, height limits, price per metre. Check them before planning a route.
+
 **Example**
 
 ```http
@@ -851,6 +882,8 @@ GET /kit
 ### `GET /specs`
 
 Machine recipes and belt numbers: batch sizes, cycle times, power, slots, belt speed and spacing.
+
+**What it's for:** Machine recipes and belt numbers (batch sizes, cycle times, power, belt speed): for working out how many machines a line needs.
 
 **Example**
 
@@ -893,6 +926,8 @@ GET /specs
 
 The sun: its direction, its height in degrees, the lunar day's length and the clock.
 
+**What it's for:** Where the sun is and the time of the lunar day: plan solar panels, or time something for daylight.
+
 **Example**
 
 ```http
@@ -934,6 +969,8 @@ GET /sun
 
 The cleaned share of the moon, as the map screen shows it.
 
+**What it's for:** How much of the moon is clean, as the map screen shows it: a progress number for scripts or overlays.
+
 **Example**
 
 ```http
@@ -957,6 +994,8 @@ GET /moon
 ### `GET /dust/regions`
 
 Every dust region not yet complete: its index, centre direction, dust left and dust it started with.
+
+**What it's for:** Which regions of the moon still have dust, and how much: send robots or a cleaning run where it's needed. Large: filter it in your script.
 
 **Example**
 
@@ -994,6 +1033,8 @@ GET /dust/regions
 
 Writes every region centre, and the centre of each chunk file named in `chunk_names.txt`, to `dust_geometry.json` in `BepInEx/plugins/LunarLink/`, for editing the save's dust offline.
 
+**What it's for:** For save editing: writes the region and chunk-file centres to a file, to edit the save's dust offline.
+
 **Example**
 
 ```http
@@ -1023,6 +1064,8 @@ Is a base working: production machines, capsule catchers, the solar grids and th
 ### `GET /production`
 
 Every production machine (pressure chambers and stone presses): cycles done, progress, power, the game's status text and what each input and output slot holds.
+
+**What it's for:** A full report of every press and chamber: what's running, what's starved of dust or sand, what's waiting on power. Use `/base/health` first to find a problem; then this to look at the machines involved.
 
 **Example**
 
@@ -1073,6 +1116,8 @@ GET /production
 
 Every capsule catcher: kilograms stored, whether it's full and whether its outlet works.
 
+**What it's for:** See which capsule catchers are full and whether their outlets move capsules on: a full catcher with a dead outlet is a base that has stopped.
+
 **Example**
 
 ```http
@@ -1109,6 +1154,8 @@ GET /catchers
 ### `GET /power`
 
 The solar panel types, and every power grid: panels, machines, supply, demand, use, satisfaction and battery charge.
+
+**What it's for:** Check each solar grid has enough supply for its machines, and how much battery is left for the night.
 
 **Example**
 
@@ -1178,6 +1225,8 @@ GET /power
 
 Is the base round a point working? Lists only real problems: machines the game says are stuck (with its reason), catchers with a dead outlet, robots docked there that aren't cleaning, and power grids short anywhere. Idle machines are only counted.
 
+**What it's for:** One call answers "is this base working?": it lists only real problems (stuck machines with the game's reason, catchers with a dead outlet, idle robots docked there, short power grids). Run it round a base after building or changing it, or from a script on a timer.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -1218,6 +1267,8 @@ GET /base/health?x=0&y=1992&z=-11&r=150
 ### `GET /robots`
 
 Every J.O.O.N.A.S. robot from the game's robot map: its dock, number, owner, status text, position, kilograms carried, bin size and the dust region under it.
+
+**What it's for:** Find where every J.O.O.N.A.S. is, what it's doing ("Cleaning Sector 14933", "No dusty sector found nearby"), and how full its bin is: robots that ran out of nearby dust need moving.
 
 **Example**
 
@@ -1286,6 +1337,8 @@ Changing the world: structures and belts (check, create, remove), loose capsules
 
 Ask the game whether a structure could be placed: its own placement check, the one the build tool's blue preview waits for. Builds nothing.
 
+**What it's for:** Before building anything from a script, ask the game whether it fits: the same check as the build tool's blue preview. Nothing is spent and nothing changes, so a script can try positions until one fits.
+
 **Body (JSON)**
 
 | Name | Type | Default | Meaning |
@@ -1333,6 +1386,8 @@ POST /structures/check
 ### `POST /structures/create`
 
 Build a structure with the game's own `TryBuildStructure`: the same check, then built and paid for like the build tool would.
+
+**What it's for:** Build a structure from a script: floors, posts, machines, catchers, robots. The game checks and charges it exactly as if you'd placed it by hand. Move the player within 22 m first (`/player/modify`), then confirm with `/structures?since=`.
 
 Changes the game: needs `allow-writes`.
 
@@ -1383,6 +1438,8 @@ POST /structures/create
 
 Take structures out of the world from anywhere, without moving the player. The game's normal refund is paid into the team's money unless `refund=0`.
 
+**What it's for:** Take down structures from anywhere on the moon with the normal refund: clearing an old base, undoing a script's mistake. Remove one at a time, about a quarter of a second apart, or the game freezes.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -1420,6 +1477,8 @@ POST /structures/remove?ids=41001
 ### `POST /belts/check`
 
 Ask the game whether a belt can be built between two points: whether it's routable, its length and its price. Builds nothing.
+
+**What it's for:** Before laying a belt from a script, ask whether the game will accept that route, how long it is and what it costs. Use `/kit` for the limits (longest belt, tightest turn, steepest slope).
 
 **Body (JSON)**
 
@@ -1465,6 +1524,8 @@ POST /belts/check
 
 Build a belt with the game's own `TryBuildConveyor`, paid for like the build tool would.
 
+**What it's for:** Lay a belt between two points or two machines' ports from a script, paid for as by hand. Connect it to machines with `startStructure` / `endStructure`.
+
 Changes the game: needs `allow-writes`.
 
 **Body (JSON)**
@@ -1508,6 +1569,8 @@ POST /belts/create
 
 Take belts out with the game's own undo, from anywhere; the game refunds them itself.
 
+**What it's for:** Remove belts from anywhere, refunded: rerouting a line, or clearing up after a test.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -1546,6 +1609,8 @@ POST /belts/remove?ids=25067
 
 Delete one loose capsule lying on the ground.
 
+**What it's for:** Delete a stray capsule lying on the ground, for example one that fell off a belt and blocks a path.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -1578,6 +1643,8 @@ POST /canisters/remove?id=32542640
 
 The player's own build tool: whether it's placing, the kind on it, whether the preview is valid and why not, its placement plan, and what overlaps the preview.
 
+**What it's for:** See what the player's own build tool is showing: the piece it's placing, whether the preview is valid, and if not, the game's reason and what it overlaps. The way to understand why a placement is refused.
+
 **Example**
 
 ```http
@@ -1608,6 +1675,8 @@ GET /builder
 ### `POST /builder/aim`
 
 Pick a structure kind on the real build tool and aim it along a ray, as the camera would; the game then makes its own placement preview (stacking included).
+
+**What it's for:** Drive the real build tool from a script: choose a piece and point it, and the game makes its own preview, stacking on floors and posts included. Useful when you want exactly what a player would get, rather than `/structures/create`'s direct placement.
 
 Changes the game: needs `allow-writes`.
 
@@ -1645,6 +1714,8 @@ POST /builder/aim
 
 Press place on the build tool, as aimed by `/builder/aim`.
 
+**What it's for:** Press "place" on the build tool after `/builder/aim`, as a player clicking.
+
 Changes the game: needs `allow-writes`.
 
 **Example**
@@ -1669,6 +1740,8 @@ POST /builder/place
 ### `POST /builder/stop`
 
 Put the build tool down and cancel any placement.
+
+**What it's for:** Put the build tool away again after a script used it.
 
 Changes the game: needs `allow-writes`.
 
@@ -1697,6 +1770,8 @@ The player and the screen: where the player is and moving them, the observer cam
 ### `GET /player`
 
 The local player: position, facing, pitch, heading and where the camera looks.
+
+**What it's for:** Where the player is and which way they look: a script's starting point for building near them, or for putting the observer camera behind them.
 
 **Example**
 
@@ -1741,6 +1816,8 @@ GET /player
 
 Move the local player with the game's own teleport. They land on the surface above the point.
 
+**What it's for:** Move the player anywhere on the moon. Scripts use it to stand within building reach (about 22 m) of where they build next; it's also a quick way to reach a far base.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -1781,6 +1858,8 @@ POST /player/modify?x=10&y=2001&z=-4
 
 Which camera draws: the game's, or the observer camera with where it is and where it looks.
 
+**What it's for:** Find out whether the observer camera is on and where it is.
+
 **Example**
 
 ```http
@@ -1802,6 +1881,8 @@ GET /camera
 ### `POST /camera/modify`
 
 Put an observer camera somewhere, looking at a point: a second camera drawn on top of the game's, which stays where it's put while the player moves (for recording). The game's look-at cards are hidden while it's on.
+
+**What it's for:** **Film or watch from a fixed angle.** An observer camera stays where you put it while the player walks about, so a script can build a base with the player running from spot to spot and the picture stays steady: for recording a timelapse, watching a long build, or a screenshot from the sky. `hide=1` stops the game's own camera drawing underneath, which is cheaper. The game's info cards stay hidden while it's on.
 
 Changes the game: needs `allow-writes`.
 
@@ -1839,6 +1920,8 @@ POST /camera/modify?x=40&y=2030&z=-40&tx=0&ty=1992&tz=-11&hide=1
 
 Remove the observer camera and give the view back to the game's camera.
 
+**What it's for:** Give the view back to the game's own camera when you're done filming or watching.
+
 Changes the game: needs `allow-writes`.
 
 **Example**
@@ -1860,6 +1943,8 @@ POST /camera/remove
 ### `POST /message`
 
 Show a line of text on screen, in the game's font (for a script's status while it builds). Empty text hides it.
+
+**What it's for:** Show a script's progress on screen in the game's own font ("Building row 3 of 12"), so you can follow a long job while playing or recording. Empty text hides it; `ttl` takes it down by itself.
 
 Changes the game: needs `allow-writes`.
 
@@ -1899,6 +1984,8 @@ POST /message?text=Building row 3 of 12&ttl=30
 
 Run the game's own `CleanAt` round a point: clears dust there, as the player's sweeping does.
 
+**What it's for:** Clear dust round a point without walking there, exactly as the player's sweeping does: tidying a build site, or clearing a path for belts.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -1936,6 +2023,8 @@ The session itself: the team's money, the process's threads, and once the game h
 
 The team's money.
 
+**What it's for:** Read the team's money from a script, for example to stop a build script before it runs out.
+
 **Example**
 
 ```http
@@ -1953,6 +2042,8 @@ GET /game/money
 ### `GET /debug/threads`
 
 Every thread of the game's process as the system sees it: id, state, CPU seconds used and when it started. For a game that hangs but still answers.
+
+**What it's for:** When the game hangs but still answers, see which threads are busy and which started late: a first step in finding a freeze.
 
 **Example**
 
@@ -1990,6 +2081,8 @@ GET /debug/threads
 
 The last backup of MoonFramework's per-save file, which LunarLink copies once at every game start (the last 20 kept, in `BepInEx/plugins/LunarLink/framework-backups/`).
 
+**What it's for:** Check that LunarLink backed up MoonFramework's per-save file at this start (it keeps the last 20), before trying something risky.
+
 **Example**
 
 ```http
@@ -2011,6 +2104,8 @@ Crew games: what the hosted game publishes to Steam, its name, and the players' 
 ### `GET /lobby`
 
 What your hosted game publishes to Steam: whether you're in a lobby and host, the crew name, privacy, the lobby id and every lobby key.
+
+**What it's for:** See exactly what your hosted game publishes to Steam's server list: the crew name, privacy and every lobby key.
 
 **Example**
 
@@ -2040,6 +2135,8 @@ GET /lobby
 ### `POST /lobby/modify`
 
 Set your hosted game's name in the server list (the game has no box for it), or set one lobby key directly. Host only.
+
+**What it's for:** Give your hosted game a proper name in the server list (the game has no box to type one), or set a lobby key directly.
 
 Changes the game: needs `allow-writes`.
 
@@ -2077,6 +2174,8 @@ POST /lobby/modify?name=Night Shift
 ### `GET /vehicles`
 
 Every owned vehicle (storage id, owner, garage, type, whether it's out in the world, price), the garage's offers, and the team's money.
+
+**What it's for:** See every vehicle the crew owns, who owns it, whether it's out in the world, and what each would refund.
 
 **Example**
 
@@ -2122,6 +2221,8 @@ GET /vehicles
 
 Take one owned vehicle away (out of the world if it's out); with `refund=1` its garage price is paid to the team.
 
+**What it's for:** Take away a vehicle (a crew-mate's who left, or one stuck somewhere), optionally refunding its price to the team.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -2162,6 +2263,8 @@ Reading the game's code from inside the running game: find methods, cross-refere
 
 Find game methods by name: every class in the game's code with a method of that name, whether it's static or public, its parameters and return type, and how many live objects of the class there are.
 
+**What it's for:** For modders: find which game class has a method you've heard of, and how many live objects of it exist, before patching or calling it.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -2196,6 +2299,8 @@ GET /dev/find?name=StepProduction
 ### `GET /dev/xref`
 
 Find game methods whose code uses a string containing some text: a cross-reference search through the game's machine code.
+
+**What it's for:** For modders: find the code behind a message you see in the game or the log, by searching the game's code for the text ("looked clean" leads to the start-up dust check).
 
 **Parameters**
 
@@ -2237,6 +2342,8 @@ GET /dev/xref?find=dust&type=MoonCleaners.MoonWorld
 
 Disassemble a game method: its machine code, with the strings it uses and the methods it calls named. Answers in plain text.
 
+**What it's for:** For modders: read what a game method actually does, as machine code with the strings it uses and the methods it calls named. The way to understand a game system with no source.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -2274,6 +2381,8 @@ GET /dev/dis?type=MoonCleaners.MoonWorld&method=StepProduction
 
 A class's fields with their memory offsets, in plain text.
 
+**What it's for:** For modders: list a class's fields with their memory offsets, to read or patch game state.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -2302,6 +2411,8 @@ GET /dev/fields?type=MoonCleaners.MoonWorld
 ### `GET /dev/name`
 
 Which known game method contains a code address, for reading a crash or a stack.
+
+**What it's for:** For modders: turn a code address from a crash or a stack trace into the game method it's in.
 
 **Parameters**
 
@@ -2333,6 +2444,8 @@ GET /dev/name?addr=0x6FFFF7850D30
 ### `POST /dev/call`
 
 Call a game method that takes no parameters: a static one, or on every live object of its class. For the game's own developer tools; nothing runs unless asked.
+
+**What it's for:** For modders: run one of the game's own parameterless methods on purpose, such as a developer reset hidden in the game. Use with care: it does whatever that method does.
 
 Changes the game: needs `allow-writes`.
 
@@ -2379,6 +2492,8 @@ Every endpoint and what it does: the core's, each module area's and each plugin'
 
 Every endpoint there is right now, described by whoever serves it: the core's, each module's by area, and each plugin's `HttpHelp()` lines, hot or normal. LunarLink's own come with these details.
 
+**What it's for:** Discover what this game can do right now: every endpoint, LunarLink's and every plugin's, grouped by area. `?details=1` adds parameters, examples and these notes, so a script or tool can build itself from it.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -2415,6 +2530,8 @@ GET /help?path=/sun
 
 The same list as a searchable page, with these details: open it in a browser.
 
+**What it's for:** The searchable reference with everything installed in your game, plugins' endpoints included: open it in a browser while you play.
+
 **Example**
 
 ```http
@@ -2434,6 +2551,8 @@ The normal BepInEx plugins: listed, and turned on or off for the next game start
 ### `GET /plugins`
 
 The normal BepInEx plugins in `BepInEx/plugins/`: name, GUID, version, file, state and which other plugins need each one.
+
+**What it's for:** See which normal BepInEx plugins are installed, their versions, which are on, and which depend on which: the same list as F9's BEPINEX PLUGINS tab, for a script.
 
 **Example**
 
@@ -2475,6 +2594,8 @@ GET /plugins
 
 Turn a normal BepInEx plugin off from the next game start, by renaming its DLL to `.dll.disabled`. A loaded plugin keeps running until the restart.
 
+**What it's for:** Switch a mod off for the next game start without hunting for its DLL in the folders, for example to test whether a mod causes a problem. Restart to apply.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -2508,6 +2629,8 @@ POST /plugins/disable?file=QuantumConveyors/QuantumConveyors.dll
 ### `POST /plugins/enable`
 
 Turn a normal BepInEx plugin back on from the next game start (renames `.dll.disabled` back). Turning one back on before restarting needs no restart.
+
+**What it's for:** Switch a mod back on for the next start. Turning back on one you switched off this session needs no restart at all.
 
 Changes the game: needs `allow-writes`.
 
@@ -2546,6 +2669,8 @@ Measuring and fps fixes. Every Harmony patch this module makes is under an id st
 ### `GET /perf`
 
 fps and milliseconds per frame since the last read: of the timed systems (`msPerFrame`), and with the engine counters on, Unity's own (`engineMs`).
+
+**What it's for:** Read where the frame time goes: fps, Unity's own counters (scripts, physics, rendering, GPU wait) and any timers you put in. Read once, wait 10-20 s, read again.
 
 **Example**
 
@@ -2592,6 +2717,8 @@ GET /perf
 
 Turn Unity's own frame counters on or off: whole frame, scripts, physics, rendering, GPU wait, draw calls. They cost almost nothing.
 
+**What it's for:** Turn on Unity's own frame counters, the lightest way to measure (almost free). Turn them off when done.
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -2619,6 +2746,8 @@ POST /perf/engine?on=1
 
 Stopwatches on the game's and MoonFramework's main per-frame systems, read through `/perf`.
 
+**What it's for:** Time the game's and MoonFramework's main systems each frame, to find which one is slow on a big base. They cost frame time themselves: reload the Perf module to take them out.
+
 Changes the game: needs `allow-writes`.
 
 **Example**
@@ -2643,6 +2772,8 @@ POST /perf/timers
 ### `POST /perf/time`
 
 A stopwatch on one method, read through `/perf`.
+
+**What it's for:** Time one particular method you suspect (`/perf/methods` lists them), read through `/perf`.
 
 Changes the game: needs `allow-writes`.
 
@@ -2680,6 +2811,8 @@ POST /perf/time?type=MoonCleaners.MoonWorld&method=StepProduction/1
 
 The methods a class declares, as `Name/paramCount`, to pick one to time.
 
+**What it's for:** List a class's methods, to pick one for `/perf/time`.
+
 **Parameters**
 
 | Name | Type | Default | Meaning |
@@ -2710,6 +2843,8 @@ GET /perf/methods?type=MoonCleaners.MoonWorld
 ### `GET /census`
 
 Every component in the scene counted by class, with which classes have per-frame methods. Where the frame might be going.
+
+**What it's for:** Count every component in the scene by class: shows what there's thousands of (belts, lights, machines) and which run code every frame.
 
 **Parameters**
 
@@ -2754,6 +2889,8 @@ GET /census?top=5
 
 The fps fixes and their counters: power (the fast power link, and the back-off for capsule offers at full lines) and audio (machine sounds silenced beyond a distance).
 
+**What it's for:** See whether the fps fixes are on and what they're doing (power links run, capsule offers skipped, sounds silenced).
+
 **Example**
 
 ```http
@@ -2793,6 +2930,8 @@ GET /perf/fixes
 ### `POST /perf/fixes/modify`
 
 Change an fps fix; the setting is kept for the next start.
+
+**What it's for:** Switch an fps fix on or off, or tune it, live: compare the frame rate with and without it.
 
 Changes the game: needs `allow-writes`.
 
@@ -2838,6 +2977,8 @@ Updating LunarLink from GitHub's releases and the module channel, when asked (or
 ### `GET /update`
 
 What LunarLink's updater knows: the running version, the latest release (after `/update/check`), its notes, how far an update got, and each module in the module channel. Nothing here contacts GitHub.
+
+**What it's for:** What's installed and what's newer: LunarLink's release, each module, each plugin with updates. For a script or an overlay that tells you when to update.
 
 **Example**
 
@@ -2907,6 +3048,8 @@ GET /update
 
 Turn "check for updates at game start" on or off: when on, LunarLink checks GitHub once by itself at every game start, after the moon loads (not on module reloads). Off by default: checking is manual. It's the checkbox on F9's UPDATES tab.
 
+**What it's for:** Have LunarLink check for updates by itself at every game start (off by default).
+
 Changes the game: needs `allow-writes`.
 
 **Parameters**
@@ -2935,6 +3078,8 @@ POST /update/modify?auto=1
 
 Ask GitHub for LunarLink's latest release and the module channel's `modules.json`, in the background; read `GET /update` for the answer. LunarLink never checks by itself: only this request (or F9's button) contacts GitHub, and once after a core update you started, when the game is back.
 
+**What it's for:** Ask GitHub for news (the latest release, module builds, plugins' feeds), then read `/update`.
+
 **Example**
 
 ```http
@@ -2955,6 +3100,8 @@ POST /update/check
 ### `POST /update/apply`
 
 Install an update. Without `module`: the latest release. Its zip is checked against the SHA-256 GitHub publishes; if the core didn't change, the modules go into `BepInEx/hot/` and reload in place, and if it did, the new core replaces the running one for the next start (the running file is renamed to `LunarLink.dll.old`) and the modules wait until then. With `module`: that module's newer build from the module channel, checked against `modules.json`'s SHA-256 and reloaded in place.
+
+**What it's for:** Install an update from a script: a release, one module or all, or a plugin. Modules and hot plugins reload in place; only a new core needs a restart.
 
 Changes the game: needs `allow-writes`.
 
