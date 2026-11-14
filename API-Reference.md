@@ -482,16 +482,41 @@ GET /update
  "state": "up to date",
  "latest": "0.3.0",
  "page": "https://github.com/swheettaos/lunarlink/releases/tag/v0.3.0",
- "size": 128512,
+ "size": 132053,
  "coreChanged": null,
  "detail": "LunarLink 0.3.0 is the latest release",
  "error": null,
- "notes": "- **Module channel.** ...",
+ "notes": "- **Module channel.** Every push to main is built on GitHub ...",
  "channel": {
   "error": null,
   "modules": [
-   {"name": "LunarLink.Api", "state": "available", "note": "Api: /structures answers kinds by name too", "built": "2026-11-14 01:02:11 UTC", "commit": "3f1c2a9d0b4e", "size": 145920, "error": null},
-   {"name": "LunarLink.Perf", "state": "up to date", "note": "Perf: reach MoonFramework by name", "built": "2026-11-14 00:46:41 UTC", "commit": "5ac0976e1d2b", "size": 32256, "error": null}
+   {
+    "name": "LunarLink.Api",
+    "state": "up to date",
+    "note": "Api: /dev/dis reads small ?bytes= too (below 256 it read nothing)",
+    "built": "2026-11-14 00:56:10 UTC",
+    "commit": "83eaf7ae3a7c",
+    "size": 147968,
+    "error": null
+   },
+   {
+    "name": "LunarLink.Perf",
+    "state": "up to date",
+    "note": "Perf: reach MoonFramework by name, so LunarLink no longer builds against it",
+    "built": "2026-11-14 00:52:40 UTC",
+    "commit": "5ac09763a51f",
+    "size": 32768,
+    "error": null
+   },
+   {
+    "name": "LunarLink.Window",
+    "state": "up to date",
+    "note": "Module channel: CI publishes changed modules; F9 offers each one and reloads it in place",
+    "built": "2026-11-14 00:52:40 UTC",
+    "commit": "fe46c3faccb3",
+    "size": 28672,
+    "error": null
+   }
   ]
  }
 }
