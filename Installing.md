@@ -15,6 +15,11 @@
 
 ## Updating
 
+> **Only the core needs a restart.** Every module and every hot plugin updates in place while the game runs, however
+> often it's updated. The core (`LunarLink.dll`) is loaded once by BepInEx, so a release that changes it says **restart
+> to finish**. (A plugin installed the normal BepInEx way, in `BepInEx/plugins/`, needs a restart too; run it from
+> `BepInEx/hot/` and it doesn't.)
+
 **From the game:** press F9, and on the UPDATES tab press **Check for updates**. LunarLink asks GitHub for the latest
 release (it never checks by itself) and, when there's a newer one, offers **Update to x.y.z**:
 

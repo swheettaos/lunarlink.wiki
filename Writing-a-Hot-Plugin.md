@@ -133,7 +133,9 @@ refuses a hot copy of a plugin BepInEx already loaded (it says which to turn off
 ## Letting it update itself
 
 LunarLink can update your plugin from the game, the same way it updates itself: F9's UPDATES tab shows a row for it,
-**Update** installs the newer version, and a hot plugin reloads in place with no restart (a normal plugin needs one).
+and **Update** installs the newer version. Running hot, it reloads in place: **no restart, however often it's
+updated**. (Only LunarLink's own core ever needs a restart; a plugin installed the normal way in `BepInEx/plugins/`
+does too, since BepInEx can't unload it.)
 Your plugin only says where its builds are, with one more public method, found by name like the others:
 
 ```csharp
