@@ -10,6 +10,7 @@ LunarLink is a small **core** plus **hot modules**:
 | `LunarLink.Api` | `BepInEx/hot/` | Yes | Every endpoint area: World, Base, Build, Player, Game, Host, Dev, Help |
 | `LunarLink.Perf` | `BepInEx/hot/` | Yes | Measuring and the fps fixes (it patches the game, so it stands alone) |
 | `LunarLink.Window` | `BepInEx/hot/` | Yes | The F9 window |
+| `LunarLink.Update` | `BepInEx/hot/` | Yes | Updates: checking GitHub, installing releases and module builds (`/update/*`). The core keeps only the step that finishes a core update at game start |
 
 ```mermaid
 flowchart TB

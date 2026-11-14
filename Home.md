@@ -12,7 +12,7 @@ LunarLink is a framework for **Moon Sweepers** plugins that reload while the gam
   objects are gone, with no restart. BepInEx itself can only skip a plugin at the next start, and its code stays loaded
   until then.
 - **LunarLink is built the same way.** Its own features are hot modules: `LunarLink.Api` (the endpoints),
-  `LunarLink.Perf` (measuring and fps fixes) and `LunarLink.Window` (F9). Reload one, or turn it off and it leaves
+  `LunarLink.Perf` (measuring and fps fixes), `LunarLink.Window` (F9) and `LunarLink.Update` (updates). Reload one, or turn it off and it leaves
   memory too - turn off the API and only the core's `/status`, `/hot/*` and `/plugins/*` still answer.
 - **Your regular plugins too.** F9 and `/plugins` list every normal BepInEx plugin with its version and what needs it,
   and turn it on or off for the next start, without moving files by hand.

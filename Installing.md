@@ -65,7 +65,7 @@ flowchart LR
 | What | Where |
 |---|---|
 | The core, `LunarLink.dll` | `BepInEx/plugins/LunarLink/` |
-| The modules: `LunarLink.Api` (the endpoints), `LunarLink.Perf` (measuring and fps fixes), `LunarLink.Window` (F9) | `BepInEx/hot/` |
+| The modules: `LunarLink.Api` (the endpoints), `LunarLink.Perf` (measuring and fps fixes), `LunarLink.Window` (F9), `LunarLink.Update` (updates) | `BepInEx/hot/` |
 | The build's stamp | `BepInEx/plugins/LunarLink/installed-version` |
 
 New modules are turned on in `BepInEx/hot/hot.json`; a module you turned off yourself stays off.
