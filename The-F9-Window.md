@@ -26,8 +26,10 @@ A plugin another one needs can't be turned off, and LunarLink can't turn itself 
 
 ## UPDATES
 
-LunarLink's own updates. **Check for updates** asks GitHub for the latest release (only when you press it); the
-LunarLink row then shows whether there's a newer one, and **Update** installs it. The download is checked against
+LunarLink's own updates. **Check for updates** asks GitHub for the latest release and the module channel (only when
+you press it). The LunarLink row shows whether there's a newer release, and **Update** installs it; below it, one row
+per module shows whether there's a newer build from `main` (**Update** reloads it in place; **Update all modules** at
+the top does every one). The download is checked against
 GitHub's SHA-256. If only the modules changed they reload in place; if the core changed, the row says **restart to
 finish**. See [[Installing]].
 

@@ -32,6 +32,12 @@ The download is checked against the SHA-256 GitHub publishes for it, and only Lu
 Modules you turned off stay off. Over HTTP it's `POST /update/check`, `GET /update` and `POST /update/apply` (see
 [[API Reference]]).
 
+**Module builds, between releases:** every change to `main` is built on GitHub, and the modules that changed are
+published to the module channel (the `modules` prerelease). The UPDATES tab lists each module; one with a newer build
+has an **Update** button: it's downloaded, checked against the SHA-256 in `modules.json` and reloaded in place, with no
+restart. A module built for a newer core than yours says **needs next release** and waits for it. After a core update,
+the game checks once more when it's back, so you get the module builds made since that release.
+
 **By hand:** unzip the new release over the old files with the game closed. Each release's notes say what changed
 ([CHANGELOG](https://github.com/swheettaos/lunarlink/blob/main/CHANGELOG.md)).
 

@@ -46,6 +46,7 @@ deploy key on it, the key's private half as the secret `REFS_DEPLOY_KEY`, and th
 | `samples/HelloHot` | The example hot plugin |
 | `docs/` | The GitHub Pages site: the API reference and the plugin guide |
 | `docs/endpoints.toml` | Every endpoint's details: parameters, examples, answers |
+| `tools/publish-modules.sh` | Publishes the modules that changed to the module channel (CI runs it after every build on `main`) |
 | `tools/refs.sh` | Refreshes the private build references from the game, after a game or BepInEx update |
 | `tools/endpoints.py` | Writes the endpoint tables, `docs/api.html` and the in-game details from the code and `docs/endpoints.toml` |
 
