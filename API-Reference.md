@@ -15,7 +15,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /status`](#get-status) | Is LunarLink up: its build, whether a world is loaded, game time, queue and frames |
 | [`GET /support`](#get-support) | Write a support file (BepInEx/lunarlink-support-<time>.zip) to attach to a GitHub issue: what failed, logs, plugins, settings, names blanked out |
 | [`GET /hot/list`](#get-hotlist) | ?gc=1 : the hot plugins: state, build, newer build on disk, errors, leftovers, old copies still in memory |
-| [`POST /hot/reload`](#post-hotreload) | ?name= : reload a hot plugin from the build on disk now (and turn it on); ?all=1 : every one with a newer build |
+| [`POST /hot/reload`](#post-hotreload) | ?name= : reload a hot plugin from the build on disk now (and turn it on); a wrapped plugin that loads its own content waits for the main menu while a world is loaded; ?all=1 : every one with a newer build |
 | [`POST /hot/enable`](#post-hotenable) | ?name= : load and start a hot plugin, and remember it's on |
 | [`POST /hot/disable`](#post-hotdisable) | ?name= : stop and unload a hot plugin, and remember it's off |
 | [`POST /hot/rescan`](#post-hotrescan) | Pick up DLLs added to or removed from BepInEx/hot/ |
