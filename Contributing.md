@@ -6,7 +6,7 @@ Open an [issue](https://github.com/swheettaos/lunarlink/issues) with:
 
 - what you did and what happened (the request, if it was an API call, and its answer);
 - the relevant lines of `BepInEx/LogOutput.log`, and of `BepInEx/plugins/LunarLink/requests.log` after a freeze;
-- your game, BepInEx and MoonFramework versions, and the other mods you run.
+- your game and BepInEx versions (and MoonFramework's, if you have it), and the other mods you run.
 
 ## Sending a change
 
