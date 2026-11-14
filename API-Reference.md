@@ -13,6 +13,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 |---|---|
 | **LunarLink** (core) | |
 | [`GET /status`](#get-status) | Is LunarLink up: its build, whether a world is loaded, game time, queue and frames |
+| [`GET /support`](#get-support) | Write a support file (BepInEx/lunarlink-support-<time>.zip) to attach to a GitHub issue: what failed, logs, plugins, settings, names blanked out |
 | [`GET /hot/list`](#get-hotlist) | ?gc=1 : the hot plugins: state, build, newer build on disk, errors, leftovers, old copies still in memory |
 | [`POST /hot/reload`](#post-hotreload) | ?name= : reload a hot plugin from the build on disk now (and turn it on); ?all=1 : every one with a newer build |
 | [`POST /hot/enable`](#post-hotenable) | ?name= : load and start a hot plugin, and remember it's on |
@@ -130,6 +131,39 @@ GET /status
 
 - `version` is the core's build stamp; `./build.sh --install` writes the same stamp to `BepInEx/plugins/LunarLink/installed-version`. If they differ, restart the game.
 - `world`: a moon is loaded. `time`: game seconds. `queued`: requests waiting for a frame. `served`: requests answered since start. `frames`: frames since start.
+
+### `GET /support`
+
+Write a support file, `BepInEx/lunarlink-support-<date-time>.zip`, to attach to a bug report: what failed, the errors from the logs of this run and the previous one, the plugins and the settings, with names, Steam ids, the user name, LAN addresses and the access key blanked out.
+
+**What it's for:** When something goes wrong (a plugin fails, crashes or doesn't load, the game freezes): open it in a browser and attach the zip it names to a GitHub issue. It answers at the main menu, while a module is broken, and while the game is frozen.
+
+**Example**
+
+```http
+GET /support
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "file": "C:\\Games\\Moon Sweepers\\BepInEx\\lunarlink-support-20261114-101500.zip",
+ "problems": [
+  "Hot plugin MyPlugin failed: TypeLoadException: ...",
+  "3 errors from MoonFramework in the BepInEx log"
+ ],
+ "attach": "Attach this file to your issue at https://github.com/swheettaos/lunarlink/issues/new/choose"
+}
+```
+
+**Notes**
+
+- A browser gets a short page instead of JSON: where the file is, and what it found.
+- In the zip: `summary.txt` (what looks wrong first, then the setup and the moment), `plugins/` (hot plugins, BepInEx plugins and their dependency errors, every DLL with its date and hash, the updater), `logs/` and `previous-run/` (errors with the lines round them, the start and end of the BepInEx, game and LunarLink logs, any freeze), `crashes/` (Unity's crash reports) and `config/`.
+- LunarLink keeps a copy of the BepInEx log as the game runs (`plugins/LunarLink/support/`), so a crashed run's log is still in the file after a restart. The last five support files are kept.
+- F9's **Support file** button does the same.
 
 ### `GET /hot/list`
 
