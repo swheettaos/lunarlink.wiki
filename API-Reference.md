@@ -62,6 +62,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`POST /clean`](#post-clean) | ?x=&y=&z=&r=&a= : the game's own CleanAt round a point |
 | **Game** (LunarLink.Api) | |
 | [`GET /game/money`](#get-gamemoney) | The team's money |
+| [`POST /game/money/modify`](#post-gamemoneymodify) | ?add=<dollars> (may be negative) or ?set=<dollars> : change the team's money (the host only, in a crew game); logged |
 | [`GET /debug/threads`](#get-debugthreads) | Every thread of the game's process: id, state, CPU seconds, when it started (for a hang) |
 | **Host** (LunarLink.Api) | |
 | [`GET /lobby`](#get-lobby) | What the hosted game publishes to Steam: the crew name and every lobby key |
@@ -2050,7 +2051,7 @@ POST /clean?x=12&y=1993&z=-4&r=6
 
 ## Game (LunarLink.Api)
 
-The session itself: the team's money and the process's threads.
+The session itself: the team's money (read, or changed by the host) and the process's threads.
 
 ### `GET /game/money`
 
@@ -2071,6 +2072,48 @@ GET /game/money
  "money": 1250000.5
 }
 ```
+
+### `POST /game/money/modify`
+
+Change the team's money: add to it (or take from it) or set it. In a crew game only the host can. Every change is logged.
+
+**What it's for:** Give yourself money for building on your own save, or set it back after a test.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `add` | number | - | Dollars to add; negative takes money away |
+| `set` | number | - | The money to have, in dollars (give add or set, not both) |
+
+**Example**
+
+```http
+POST /game/money/modify?add=100000
+```
+
+**Answer**
+
+```json
+{
+ "ok": true,
+ "before": 1250000.5,
+ "after": 1350000.5,
+ "change": 100000
+}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"in a crew game only the host can change the team's money"}`
+- `{"ok":false,"reason":"the money would be -5 (it must stay between 0 and 1,000,000,000,000)"}`
+
+**Notes**
+
+- It goes through the game's own wallet, as its payments do, so the money shows at once and other mods see the change: Crew Tools logs it as the host's own (`CrewPermissions.money.log`), not as cheating.
+- Each change is written to the BepInEx log and LunarLink's journal (`money changed by the API: ...`). Needs the allow-writes file.
 
 ### `GET /debug/threads`
 
