@@ -11,6 +11,9 @@ moon's centre is `0,0,0` and its surface is about 2,000 m out, so "up" at a poin
 A=127.0.0.1:8765
 ```
 
+With the [[MCP]] server, an AI assistant can run most of these for you: ask for the job ("film the north base from
+above", "why did this base stop?") and it calls the same endpoints.
+
 ## Film or watch a base from a fixed angle
 
 The observer camera stays where you put it while the player walks about, so the picture is steady even while a script

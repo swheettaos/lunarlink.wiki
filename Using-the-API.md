@@ -91,6 +91,9 @@ curl -s "$API/belts?x=15&y=2000&z=-4&r=8"
 Whole jobs step by step (filming with the observer camera, building, finding why a base stopped, clearing dust,
 measuring fps, hosting): [[API Recipes]].
 
+**Or ask an AI assistant:** the [[MCP]] server turns every endpoint into a tool for Claude or any MCP client, so you
+can ask "is my base working?" instead of calling `/base/health` yourself.
+
 ## Good to know
 
 - **Requests run on the game's main thread**, at most about 8 ms of them a frame. A big request (every structure on a
