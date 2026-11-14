@@ -41,6 +41,9 @@ option.
   `/belts/check`, `/update/check`). Add `--allow-writes` after `lunarlink-mcp` for the ones that change the game; those
   still need LunarLink's own `allow-writes` file ([[Settings]]). Tools that remove, kick or ban are marked destructive,
   so the client can ask before running them.
+- **Small answers.** Every tool also takes `fields`, `where`, `limit` and `count`, so the assistant gets the part it
+  needs: `catchers` with `where: "full=true"` and `count: true` answers `{"storeKg":100,"catchers":48}` instead of
+  every catcher. `lunarlink_request` calls any endpoint by method and path, for one that has no tool of its own.
 - **Game not running, or no moon loaded?** Every tool says so plainly: LunarLink isn't answering, or `no world loaded
   yet`. Start the game and load a save; `lunarlink_refresh` re-reads the tool list (the server also does that itself
   once the game answers).
