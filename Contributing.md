@@ -24,6 +24,17 @@ Before you send it:
 - New endpoints follow the pattern (`GET` to read, `POST .../check|create|modify|remove` to change) and get a one-line
   description in their registration, which is what `/help` shows.
 
+## Building on GitHub
+
+The `build` workflow builds every push to `main` on GitHub's runners. LunarLink compiles against the game's own DLLs,
+which can't be public, so the workflow reads them from a private repo with a key only this repository has. On a fork,
+and on a pull request from one, that build is skipped (with a note saying so): build and test locally with
+`./build.sh` against your own game, which is what testing a change needs anyway.
+
+A fork that wants its own CI can make the same: a private repo filled by `tools/refs.sh` from your game, a read-only
+deploy key on it, the key's private half as the secret `REFS_DEPLOY_KEY`, and the variable `REFS_REPO` set to
+`you/your-refs-repo`.
+
 ## The code
 
 | Folder | What |
@@ -35,6 +46,7 @@ Before you send it:
 | `samples/HelloHot` | The example hot plugin |
 | `docs/` | The GitHub Pages site: the API reference and the plugin guide |
 | `docs/endpoints.toml` | Every endpoint's details: parameters, examples, answers |
+| `tools/refs.sh` | Refreshes the private build references from the game, after a game or BepInEx update |
 | `tools/endpoints.py` | Writes the endpoint tables, `docs/api.html` and the in-game details from the code and `docs/endpoints.toml` |
 
 ## License
