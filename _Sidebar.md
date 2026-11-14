@@ -6,6 +6,7 @@
 - [[Using the API]]
 - [[API Reference]]
 - [[API Recipes]]
+- [[MCP]]
 - [[The F9 Window]]
 - [[Updates]]
 - [[Performance Tools]]
