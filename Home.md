@@ -2,11 +2,11 @@
 
 ![LunarLink: hot plugins for Moon Sweepers](https://swheettaos.github.io/lunarlink/header.png)
 
-LunarLink is a framework for **Moon Sweepers** plugins that reload while the game runs (BepInEx 6, IL2CPP).
+**A framework for Moon Sweepers plugins that reload while the game runs.** Write a new plugin, or convert one you
+have, to a short contract; rebuild it, and the running game switches to the new code within a frame. Its Harmony
+patches, endpoints and state carry across, with no restart and no reloading the save. LunarLink is a BepInEx 6 (IL2CPP)
+plugin.
 
-- **Hot reloading.** Write a new plugin, or [convert one you have](Writing-a-Hot-Plugin#converting-an-existing-plugin),
-  to a short contract. Put it in `BepInEx/hot/`, rebuild it, and the game uses the new code within a frame - no
-  restart, no reloading the save. Its patches, endpoints and state carry across.
 - **LunarLink is optional.** A plugin written to the hot contract is still a normal BepInEx plugin: players install it in
   `BepInEx/plugins/` and it runs without LunarLink. Put the same DLL in `BepInEx/hot/` with LunarLink installed and it
   becomes hot: it reloads in place.
@@ -16,21 +16,22 @@ LunarLink is a framework for **Moon Sweepers** plugins that reload while the gam
 - **LunarLink is built the same way.** Its own features are hot modules: `LunarLink.Api` (the endpoints),
   `LunarLink.Perf` (measuring and fps fixes), `LunarLink.Window` (F9) and `LunarLink.Update` (updates). Reload one, or turn it off and it leaves
   memory too - turn off the API and only the core's `/status` and `/hot/*` still answer.
-- **Updates, for LunarLink and your plugins.** F9's UPDATES tab checks (when you ask, or at every game start if you
-  tick that) and installs LunarLink's
-  releases, its single modules as built from `main`, and any plugin that says where its builds are with
+- **Updates, for LunarLink and your plugins.** F9's Updates tab checks (when you ask, or at every game start if you
+  turn that on) and installs LunarLink's releases, its single modules as built from `main`, and any plugin that says where its builds are with
   `UpdateFeed()`: on GitHub or any public HTTPS host. **Only the core needs a restart:** every module and every hot
   plugin updates in place while the game runs.
 - **Your regular plugins too.** F9 and `/plugins` list every normal BepInEx plugin with its version and what needs it,
   and turn it on or off for the next start, without moving files by hand.
-- **An HTTP gateway into the running game**, built from hot plugins itself. Read the world (structures, belts, terrain,
-  capsules, production, power, robots), change it (build, remove, move the player and the camera), check whether a base
-  is working, host crew games, measure performance and read the game's own code - from a script, a browser or another
-  tool. Any plugin, hot or normal, can add its own endpoints.
+- **An HTTP gateway** into the game: a JSON API to read the world, build, remove, move the player and the camera,
+  host crew games and measure performance. Every one of those endpoints is itself a hot plugin, and any plugin can add
+  its own. An [MCP server](MCP) lets an AI assistant use it.
 
-An in-game window (**F9**) shows the hot plugins, turns normal BepInEx plugins on or off, and lists every endpoint.
+[Download](https://github.com/swheettaos/lunarlink/releases/latest) · [Nexus Mods](https://www.nexusmods.com/moonsweepers/mods/158) · [Docs site](https://swheettaos.github.io/lunarlink/) · [API reference](https://swheettaos.github.io/lunarlink/api.html) ·
+[Wiki](https://github.com/swheettaos/lunarlink/wiki) · [Writing a hot plugin](Writing-a-Hot-Plugin)
 
 ## How it fits together
+
+LunarLink is the hub: a small core that loads once, and plugins that hook into it.
 
 ```mermaid
 flowchart LR
@@ -69,7 +70,7 @@ There are three ways to hook in:
 2. **A normal BepInEx plugin** in `BepInEx/plugins/`: give its plugin class a public `string HandleHttp(string method,
    string path, NameValueCollection query, string body)` (return `null` for "not mine") and `string[] HttpHelp()`.
    Its endpoints answer and show in `/help` and F9; it doesn't reload, but F9 turns it on or off for the next start.
-3. **Both at once**: write it as a hot plugin and add a small host class ([[Plugin Examples]]), so players
+3. **Both at once**: write it as a hot plugin and add a small host class (`samples/HelloHot/HotHost.cs`), so players
    run it as a normal plugin and you reload it hot while you work. Its endpoints answer the same either way.
 
 Every endpoint, LunarLink's own included, goes through the same route table, the same `allow-writes` check and the
