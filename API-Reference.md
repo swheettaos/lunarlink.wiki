@@ -91,7 +91,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /perf/methods`](#get-perfmethods) | ?type=X : the methods a class declares, to pick what to time |
 | [`GET /census`](#get-census) | ?top= : every component class counted, with which have per-frame methods |
 | [`GET /perf/fixes`](#get-perffixes) | The fps fixes: power (fast link on, offer back-off frames) and audio (silent beyond m metres), with their counters |
-| [`POST /perf/fixes/modify`](#post-perffixesmodify) | ?name=power&on=1\|0 / ?name=power&backoff=N / ?name=audio&m=N (0 = off) : change a fix and keep the setting |
+| [`POST /perf/fixes/modify`](#post-perffixesmodify) | ?name=power&on=1\|0 / ?name=power&backoffOn=1\|0&backoff=N / ?name=audio&on=1\|0&m=N : switch a fix on or off, or set its value (saved in BepInEx/config/LunarLink.Perf.cfg) |
 | **Update** (LunarLink.Update) | |
 | [`GET /update`](#get-update) | What LunarLink's updater knows: the running version, the latest release, each module in the module channel, each plugin with an UpdateFeed(), and how far an update got |
 | [`POST /update/modify`](#post-updatemodify) | ?auto=1\|0 : check for updates by itself once a moon is loaded, at every game start (off by default: checking is manual) |
@@ -2720,7 +2720,7 @@ POST /plugins/enable?file=QuantumConveyors/QuantumConveyors.dll
 
 ## Perf (LunarLink.Perf)
 
-Measuring and fps fixes. Every Harmony patch this module makes is under an id starting with "LunarLink.Perf.", and Stop() takes them all out, so turning the module off (or reloading it) removes every timer and fix it put in. fixes: PowerFix (a faster PowerSystem.Link, and refused capsule offers backed off), AudioFix (machine sound loops off beyond a distance). Their settings are files in BepInEx/plugins/LunarLink/.
+Measuring and fps fixes. Every Harmony patch this module makes is under an id starting with "LunarLink.Perf.", and Stop() takes them all out, so turning the module off (or reloading it) removes every timer and fix it put in. fixes: PowerFix (a faster PowerSystem.Link, and refused capsule offers backed off), AudioFix (machine sound loops off beyond a distance). Their settings: BepInEx/config/LunarLink.Perf.cfg (PerfSettings), changed live.
 
 ### `GET /perf`
 
@@ -2985,7 +2985,7 @@ GET /perf/fixes
 
 ### `POST /perf/fixes/modify`
 
-Change an fps fix; the setting is kept for the next start.
+Switch an fps fix on or off, or set its value; saved in BepInEx/config/LunarLink.Perf.cfg (the same settings F9 shows) and in use at once.
 
 **What it's for:** Switch an fps fix on or off, or tune it, live: compare the frame rate with and without it.
 
@@ -2996,9 +2996,10 @@ Changes the game: needs `allow-writes`.
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `name` | power\|audio | - | Which fix |
-| `on` | 1\|0 | - | With `name=power`: the fast power link on or off |
-| `backoff` | int | - | With `name=power`: frames a refused capsule waits before it's offered again |
-| `m` | number | 60 | With `name=audio`: metres beyond which machine sounds stop (0 = off) |
+| `on` | 1\|0 | - | With `name=power`: the fast power link on or off. With `name=audio`: silencing far machines on or off |
+| `backoffOn` | 1\|0 | - | With `name=power`: the refused-offer back-off on or off |
+| `backoff` | int | - | With `name=power`: frames a refused capsule waits before it's offered again (1 or less turns the back-off off) |
+| `m` | number | 60 | With `name=audio`: metres beyond which machine sounds stop (0 turns it off) |
 
 **Example**
 
