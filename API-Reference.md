@@ -21,7 +21,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`POST /hot/rescan`](#post-hotrescan) | Pick up DLLs added to or removed from BepInEx/hot/ |
 | **World** (LunarLink.Api) | |
 | [`GET /structures`](#get-structures) | Every structure: id, kind, pos, rotation, support. ?x=&y=&z=&r= within r m of a point; ?kind=1,2; ?since=<id> only newer |
-| [`GET /belts`](#get-belts) | Every belt piece: id, start/end points and directions, length |
+| [`GET /belts`](#get-belts) | Every belt piece: id, start/end points and directions, length, speed |
 | [`GET /stations`](#get-stations) | The stations: index, name, pos, intake sockets |
 | [`GET /stations/shape`](#get-stationsshape) | ?index= : every collider of a station as the 8 corners of its box |
 | [`GET /stations/footprint`](#get-stationsfootprint) | ?index=&step= : where a station's building really is (rays down onto its colliders) |
@@ -37,7 +37,7 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | **Base** (LunarLink.Api) | |
 | [`GET /production`](#get-production) | Every production machine: cycles, progress, power, status, stored dust/sand/stone per slot |
 | [`GET /catchers`](#get-catchers) | Every capsule catcher: kg stored, full, and whether its outlet works |
-| [`GET /power`](#get-power) | The solar grids: supply, demand, use, satisfaction, battery charge; and the panel types |
+| [`GET /power`](#get-power) | The power grids: panels, machines, poles, stations, supply, demand, use, satisfaction, battery charge; and the panel types |
 | [`GET /base/health`](#get-basehealth) | ?x=&y=&z=&r=100 : is a base working - machines the game says are stuck (and why), catchers with a dead outlet, robots docked here not cleaning, and power grids short anywhere; idle machines are only counted |
 | [`GET /robots`](#get-robots) | Every J.O.O.N.A.S.: the game's robot map (dock, state, kg carried) with the region under it |
 | **Build** (LunarLink.Api) | |
@@ -79,6 +79,19 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | **Help** (LunarLink.Api) | |
 | [`GET /help`](#get-help) | ?path= : every endpoint and what it does (this list); &details=1 adds LunarLink's own endpoints' parameters, examples and answers |
 | [`GET /help.html`](#get-helphtml) | The same list as a searchable page, with the details: open it in a browser |
+| **Storage** (LunarLink.Api) | |
+| [`GET /silos`](#get-silos) | Every silo: kg held, each slot's goods, what it sends out, whether it holds, and why it's waiting |
+| [`POST /silos/set`](#post-silosset) | ?id=&hold=0\|1&output= : a silo's hold switch and the goods it sends out (a cargo name or number) |
+| [`GET /sorters`](#get-sorters) | Every sorter: its outputs, each one's port and filter, the last output used, and goods it's stuck on |
+| [`POST /sorters/set`](#post-sortersset) | ?id=&output=&filter= : the goods one output of a sorter takes (a cargo name or number) |
+| **Machines** (LunarLink.Api) | |
+| [`GET /machines`](#get-machines) | ?id= : every production machine (or one): its recipe and on/off setting, progress, belt speed and its last minute's output |
+| [`GET /machines/recipes`](#get-machinesrecipes) | The recipes each kind of machine can run: name and seconds, by kind |
+| [`POST /machines/set`](#post-machinesset) | ?id=&off=0\|1&recipe= : switch a machine off or on, or change its recipe (its number in /machines/recipes) |
+| **Progress** (LunarLink.Api) | |
+| [`GET /research`](#get-research) | Research: whether it's open, the project running and seconds left, the queue, goods banked for it, grants |
+| [`GET /phases`](#get-phases) | The game's second phase: whether it has started, and each player's step in it |
+| [`GET /recovery`](#get-recovery) | Recovery boxes waiting to be picked up: where, and the kg in each |
 | **BepPlugins** (LunarLink.Window) | |
 | [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
 | [`POST /plugins/disable`](#post-pluginsdisable) | ?file= : off from the next game start (restart required) |
@@ -482,7 +495,7 @@ GET /structures?x=0&y=1992&z=-11&r=20
 
 ### `GET /belts`
 
-Every belt piece: id, start and end points with their directions, and length.
+Every belt piece: id, start and end points with their directions, length and speed (m/s; each belt has its own since Moon Sweepers 1.1.2).
 
 **What it's for:** Every belt with its ends and directions: for mapping a base's lines, finding a belt to extend or remove, or checking a script's belts.
 
@@ -518,7 +531,8 @@ GET /belts
    0,
    0
   ],
-  "length": 3.046
+  "length": 3.046,
+  "speed": 0.375
  },
  {
   "id": 25068,
@@ -1187,7 +1201,7 @@ GET /catchers
 
 ### `GET /power`
 
-The solar panel types, and every power grid: panels, machines, supply, demand, use, satisfaction and battery charge.
+The solar panel types, and every power grid: panels, machines, poles, stations, whether it has a source, supply, demand, use, satisfaction and battery charge.
 
 **What it's for:** Check each solar grid has enough supply for its machines, and how much battery is left for the night.
 
@@ -1226,6 +1240,9 @@ GET /power
    "id": 44430,
    "panels": 108,
    "machines": 48,
+   "poles": 0,
+   "stations": 0,
+   "hasSource": true,
    "supplyKw": 1655.03,
    "demandKw": 736,
    "usedKw": 736,
@@ -2599,6 +2616,331 @@ GET /help.html
 ```text
 (an HTML page)
 ```
+
+## Storage (LunarLink.Api)
+
+Storage (Moon Sweepers 1.1.2): silos, which hold goods and send one kind out onto a belt, and sorters, which send each kind of goods out of the port its filter names. Changes go through the game's own calls (SetSilo, SetSorter) as the host, so a crew game hears of them as of any change the host makes.
+
+### `GET /silos`
+
+Every silo: kilograms held (and as the game shows them), each slot's goods (cargo, count, kg; null when empty), the goods it sends out, whether it holds them, why it's waiting (None, NoBelt, BeltFull, NoGood, CapsuleLimit), how many it has sent, and the game's activity text.
+
+**What it's for:** See what each silo holds and whether it's sending: a silo waiting on BeltFull or NoBelt is a line that has stopped. Change one with POST /silos/set.
+
+**Example**
+
+```http
+GET /silos
+```
+
+**Answer**
+
+```json
+[]
+```
+
+**Notes**
+
+- The answer is from a world with no silos built yet.
+
+### `POST /silos/set`
+
+A silo's hold switch and the goods it sends out, through the game's own call as the host (a crew game hears of it like any change you make). Leave a parameter out to keep it.
+
+**What it's for:** Point a silo at another kind of goods, or hold its goods back, from a script.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | - | The silo (GET /silos) |
+| `hold` | 0\|1 | as it is | Hold its goods (1) or send them out (0) |
+| `output` | text | as it is | The goods it sends out: a cargo name (Dust, Sand, Stone, Gravel, RefinedStone, LunarGlass, GlassPanels) or number |
+
+**Example**
+
+```http
+POST /silos/set?id=1234&output=Sand&hold=0
+```
+
+**Answer**
+
+```json
+{"ok": true, "message": null, "id": 1234, "hold": false, "output": "Sand"}
+```
+
+**Errors**
+
+- `id= must be a silo (GET /silos)`
+- `output= is a cargo name (Dust, Sand, Stone...) or number`
+
+### `GET /sorters`
+
+Every sorter: its kind and position, the last output it used, the goods it's stuck on (or null), and each output's port and filter.
+
+**What it's for:** See how a sorter splits goods, and which one is stuck. Change a filter with POST /sorters/set.
+
+**Example**
+
+```http
+GET /sorters
+```
+
+**Answer**
+
+```json
+[]
+```
+
+**Notes**
+
+- The answer is from a world with no sorters built yet.
+
+### `POST /sorters/set`
+
+The goods one output of a sorter takes, through the game's own call as the host.
+
+**What it's for:** Re-route goods from a script: send Stone out of one port and Sand out of another.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | - | The sorter (GET /sorters) |
+| `output` | int | - | Which output, from 0 (GET /sorters lists them) |
+| `filter` | text | - | The goods it takes: a cargo name or number |
+
+**Example**
+
+```http
+POST /sorters/set?id=1234&output=0&filter=Stone
+```
+
+**Answer**
+
+```json
+{"ok": true, "message": null, "id": 1234, "output": 0, "filter": "Stone"}
+```
+
+**Errors**
+
+- `id= must be a sorter (GET /sorters)`
+- `output= is 0 to N`
+- `filter= is a cargo name (Dust, Sand, Stone...) or number`
+
+## Machines (LunarLink.Api)
+
+Machines (Moon Sweepers 1.1.2): each production machine's recipe and on/off setting, what it's doing, its belt speed and the minute it last finished; the recipes each kind can run; and changing a machine's setting through the game's own call (SetMachine) as the host.
+
+### `GET /machines`
+
+Every production machine (or one, with id=): its name, recipe and on/off setting, whether it's running, progress and cycle time, the game's status texts, its belt speed, the minute it last finished (cycles, kg made, seconds working of the 60 seen) and position.
+
+**What it's for:** Find machines that are off, on the wrong recipe or starved, and how much each really makes a minute.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | every machine | Only this machine |
+
+**Example**
+
+```http
+GET /machines?id=282
+```
+
+**Answer**
+
+```json
+[
+ {
+  "id": 282,
+  "kind": 96,
+  "name": "Pressure chamber",
+  "off": false,
+  "recipe": -1,
+  "recipeName": null,
+  "running": false,
+  "progress": 0,
+  "cycleSeconds": 12,
+  "disconnected": false,
+  "status": "The sand output belt is full",
+  "flow": "The sand output belt is full",
+  "power": "",
+  "beltSpeed": 0.375,
+  "lastMinute": {
+   "cycles": 1,
+   "outputKg": 1,
+   "effectiveSeconds": 10.9881,
+   "observedSeconds": 60
+  },
+  "pos": [
+   82.3879,
+   1996.8577,
+   -45.6665
+  ]
+ }
+]
+```
+
+**Notes**
+
+- `recipe` is -1 for a machine that has never been given one (it runs its kind's first).
+
+### `GET /machines/recipes`
+
+The recipes each kind of machine can run: their numbers (for POST /machines/set), names and seconds per cycle.
+
+**What it's for:** Look up a recipe's number before changing a machine to it.
+
+**Example**
+
+```http
+GET /machines/recipes
+```
+
+**Answer**
+
+```json
+[
+ {
+  "kind": 96,
+  "name": "Pressure chamber",
+  "recipes": [
+   {
+    "recipe": 0,
+    "name": "DUST INTO SAND",
+    "seconds": 12
+   }
+  ]
+ },
+ {
+  "kind": 97,
+  "name": "Stone press",
+  "recipes": [
+   {
+    "recipe": 0,
+    "name": "DUST + SAND INTO MOON STONE",
+    "seconds": 6
+   }
+  ]
+ }
+]
+```
+
+### `POST /machines/set`
+
+Switch a production machine off or on, or change its recipe, through the game's own call as the host. Leave a parameter out to keep it.
+
+**What it's for:** Turn a line's machines off while you rebuild it, or move machines to another recipe from a script.
+
+Changes the game: needs `allow-writes`.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | - | The machine (GET /machines) |
+| `off` | 0\|1 | as it is | Off (1) or on (0) |
+| `recipe` | int | as it is | The recipe's number (GET /machines/recipes) |
+
+**Example**
+
+```http
+POST /machines/set?id=282&off=1
+```
+
+**Answer**
+
+```json
+{"ok": true, "id": 282, "off": true, "recipe": -1}
+```
+
+**Errors**
+
+- `id= must be a production machine (GET /machines)`
+- `recipe= is 0 to N for this machine (GET /machines/recipes)`
+
+## Progress (LunarLink.Api)
+
+Progress (Moon Sweepers 1.1.2): research (the project running, the queue, the goods banked for it), the second phase of the game and where each player is in it, and recovery boxes (what a player dropped, waiting to be picked up).
+
+### `GET /research`
+
+Research: whether it's open and started, whether any is done, the project running and its seconds left, the queue, the goods banked for research (cargo, kg) and the grants.
+
+**What it's for:** Watch research from a script or a phone: what's running, how long it has left and what's queued.
+
+**Example**
+
+```http
+GET /research
+```
+
+**Answer**
+
+```json
+{
+ "open": true,
+ "started": false,
+ "anyDone": false,
+ "active": "",
+ "secondsLeft": 0,
+ "queue": [],
+ "bank": [],
+ "grants": [
+  "transfer:1.0.7"
+ ]
+}
+```
+
+### `GET /phases`
+
+The game's second phase: whether it has started, and each player's step in it (None, Told, ToolsBack, Relocated) and whether they declined.
+
+**What it's for:** See who has moved on to the second phase in a crew game.
+
+**Example**
+
+```http
+GET /phases
+```
+
+**Answer**
+
+```json
+{
+ "phaseTwo": false,
+ "players": []
+}
+```
+
+### `GET /recovery`
+
+Recovery boxes waiting to be picked up: id, position and the kilograms in each.
+
+**What it's for:** Find the boxes a player's goods went into, to fetch them.
+
+**Example**
+
+```http
+GET /recovery
+```
+
+**Answer**
+
+```json
+[]
+```
+
+**Notes**
+
+- The answer is from a world with no recovery boxes waiting.
 
 ## BepPlugins (LunarLink.Window)
 
