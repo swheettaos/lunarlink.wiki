@@ -38,6 +38,8 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /production`](#get-production) | Every production machine: cycles, progress, power, status, stored dust/sand/stone per slot |
 | [`GET /catchers`](#get-catchers) | Every capsule catcher: kg stored, full, and whether its outlet works |
 | [`GET /power`](#get-power) | The power grids: panels, machines, poles, stations, supply, demand, use, satisfaction, battery charge; and the panel types |
+| [`GET /power/nodes`](#get-powernodes) | ?grid= : every power node (pole, panel, station or powered machine) by grid, with the nodes each is cabled to, and each grid's meter |
+| [`GET /power/history`](#get-powerhistory) | ?grid=&points=60 : a grid's recent power readings, oldest first: generation, consumption, demand, deficit, battery |
 | [`GET /base/health`](#get-basehealth) | ?x=&y=&z=&r=100 : is a base working - machines the game says are stuck (and why), catchers with a dead outlet, robots docked here not cleaning, and power grids short anywhere; idle machines are only counted |
 | [`GET /robots`](#get-robots) | Every J.O.O.N.A.S.: the game's robot map (dock, state, kg carried) with the region under it |
 | **Build** (LunarLink.Api) | |
@@ -83,14 +85,17 @@ Which module serves an area: `LunarLink` is the core; the areas in brackets come
 | [`GET /silos`](#get-silos) | Every silo: kg held, each slot's goods, what it sends out, whether it holds, and why it's waiting |
 | [`POST /silos/set`](#post-silosset) | ?id=&hold=0\|1&output= : a silo's hold switch and the goods it sends out (a cargo name or number) |
 | [`GET /sorters`](#get-sorters) | Every sorter: its outputs, each one's port and filter, the last output used, and goods it's stuck on |
+| [`GET /freight`](#get-freight) | The ground freight being carried: capacity, bays, and each box (id, position, kg, compressed) |
 | [`POST /sorters/set`](#post-sortersset) | ?id=&output=&filter= : the goods one output of a sorter takes (a cargo name or number) |
 | **Machines** (LunarLink.Api) | |
 | [`GET /machines`](#get-machines) | ?id= : every production machine (or one): its recipe and on/off setting, progress, belt speed and its last minute's output |
 | [`GET /machines/recipes`](#get-machinesrecipes) | The recipes each kind of machine can run: name and seconds, by kind |
+| [`GET /machines/history`](#get-machineshistory) | ?id=&buckets=60 : a machine's meter: its condition and rate, and its recent buckets (kg made against what it could have, seconds producing, starved, blocked, unpowered, off) |
 | [`POST /machines/set`](#post-machinesset) | ?id=&off=0\|1&recipe= : switch a machine off or on, or change its recipe (its number in /machines/recipes) |
 | **Progress** (LunarLink.Api) | |
 | [`GET /research`](#get-research) | Research: whether it's open, the project running and seconds left, the queue, goods banked for it, grants |
 | [`GET /phases`](#get-phases) | The game's second phase: whether it has started, and each player's step in it |
+| [`GET /milestones`](#get-milestones) | Milestones: each goal's metric, target and your progress, done or not, team or yours, and the team milestones |
 | [`GET /recovery`](#get-recovery) | Recovery boxes waiting to be picked up: where, and the kg in each |
 | **BepPlugins** (LunarLink.Window) | |
 | [`GET /plugins`](#get-plugins) | The normal BepInEx plugins: name, guid, version, file, state, what needs them |
@@ -1271,6 +1276,153 @@ GET /power
 
 - `satisfaction`: the share of demand met (1 = all).
 - `storedKwh` / `capacityKwh`: the grid's batteries.
+
+### `GET /power/nodes`
+
+The power network as the game builds it since Moon Sweepers 1.1.2: each grid (its index and anchor), its meter now and in total (generation, consumption, demand, deficit, battery), and every node in it (pole, panel, station or powered machine) with the nodes it's cabled to.
+
+**What it's for:** Map a base's power: which poles connect what, and which grid is short. ?grid= narrows it to one grid.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `grid` | int | every grid | Only this grid's index |
+
+**Example**
+
+```http
+GET /power/nodes
+```
+
+**Answer**
+
+```json
+[
+ {
+  "grid": 1,
+  "anchor": 1878,
+  "nodes": 159,
+  "now": {
+   "seconds": 0.2664,
+   "generationKw": 0,
+   "consumptionKw": 0,
+   "demandKw": 736,
+   "deficitKw": 736,
+   "peakKw": 1728,
+   "chargingKw": 0,
+   "dischargingKw": 0,
+   "storedKwh": 0,
+   "capacityKwh": 0,
+   "outageSeconds": 0.2664
+  },
+  "total": {
+   "seconds": 0.4068,
+   "generationKw": 0,
+   "consumptionKw": 0,
+   "demandKw": 299.368,
+   "deficitKw": 299.368,
+   "peakKw": 702.8641,
+   "chargingKw": 0,
+   "dischargingKw": 0,
+   "storedKwh": 0,
+   "capacityKwh": 0,
+   "outageSeconds": 0.4068
+  },
+  "members": [
+   {
+    "id": 258,
+    "kind": 97,
+    "pos": [
+     60.7854,
+     1998.1072,
+     -13.8082
+    ],
+    "role": "machine",
+    "radius": 5.64,
+    "links": [
+     1880
+    ]
+   },
+   {
+    "id": 259,
+    "kind": 97,
+    "pos": [
+     60.7859,
+     1998.0499,
+     -20.6125
+    ],
+    "role": "machine",
+    "radius": 5.64,
+    "links": [
+     1880
+    ]
+   }
+  ]
+ }
+]
+```
+
+**Notes**
+
+- Cut to one grid and two of its nodes.
+
+### `GET /power/history`
+
+A grid's recent power readings, `stepSeconds` each, oldest first: generation, consumption, demand, deficit, peak, battery charging and discharging, stored and capacity, outage seconds.
+
+**What it's for:** See a grid through the day and night: when it runs short, and how its batteries hold up.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `grid` | int | - | The grid's index (GET /power/nodes) |
+| `points` | int | 60 | How many readings, newest last |
+
+**Example**
+
+```http
+GET /power/history?grid=0&points=1
+```
+
+**Answer**
+
+```json
+{
+ "grid": 0,
+ "stepSeconds": 60,
+ "count": 15,
+ "now": {
+  "seconds": 0.2665,
+  "generationKw": 0,
+  "consumptionKw": 0,
+  "demandKw": 736,
+  "deficitKw": 736,
+  "peakKw": 1712,
+  "chargingKw": 0,
+  "dischargingKw": 0,
+  "storedKwh": 0,
+  "capacityKwh": 0,
+  "outageSeconds": 0.2665
+ },
+ "points": [
+  {
+   "seconds": 60,
+   "generationKw": 1539.2659,
+   "consumptionKw": 706.4516,
+   "demandKw": 706.4516,
+   "deficitKw": 0,
+   "peakKw": 1539.2691,
+   "chargingKw": 0,
+   "dischargingKw": 0,
+   "storedKwh": 0,
+   "capacityKwh": 0,
+   "outageSeconds": 0
+  }
+ ]
+}
+```
 
 ### `GET /base/health`
 
@@ -2619,7 +2771,7 @@ GET /help.html
 
 ## Storage (LunarLink.Api)
 
-Storage (Moon Sweepers 1.1.2): silos, which hold goods and send one kind out onto a belt, and sorters, which send each kind of goods out of the port its filter names. Changes go through the game's own calls (SetSilo, SetSorter) as the host, so a crew game hears of them as of any change the host makes.
+Storage (Moon Sweepers 1.1.2): silos, which hold goods and send one kind out onto a belt, sorters, which send each kind of goods out of the port its filter names, and the ground freight a vehicle carries. Changes go through the game's own calls (SetSilo, SetSorter) as the host, so a crew game hears of them as of any change the host makes.
 
 ### `GET /silos`
 
@@ -2698,6 +2850,34 @@ GET /sorters
 
 - The answer is from a world with no sorters built yet.
 
+### `GET /freight`
+
+The ground freight being carried: the capacity and bays of a freight load, and each box in it (id, position, kg, compressed), with the total.
+
+**What it's for:** See what a freight vehicle is carrying.
+
+**Example**
+
+```http
+GET /freight
+```
+
+**Answer**
+
+```json
+{
+ "sequence": 0,
+ "capacityKg": 1800,
+ "bays": 4,
+ "boxes": [],
+ "kg": 0
+}
+```
+
+**Notes**
+
+- The answer is from a game with no freight loaded.
+
 ### `POST /sorters/set`
 
 The goods one output of a sorter takes, through the game's own call as the host.
@@ -2738,7 +2918,7 @@ Machines (Moon Sweepers 1.1.2): each production machine's recipe and on/off sett
 
 ### `GET /machines`
 
-Every production machine (or one, with id=): its name, recipe and on/off setting, whether it's running, progress and cycle time, the game's status texts, its belt speed, the minute it last finished (cycles, kg made, seconds working of the 60 seen) and position.
+Every production machine (or one, with id=): its name, recipe and on/off setting, its condition (Producing, Input, Output, Electricity, Disabled, Changeover...), whether it's running, progress and cycle time, the game's status texts, its belt speed, the minute it last finished (cycles, kg made, seconds working of the 60 seen) and position.
 
 **What it's for:** Find machines that are off, on the wrong recipe or starved, and how much each really makes a minute.
 
@@ -2764,19 +2944,20 @@ GET /machines?id=282
   "name": "Pressure chamber",
   "off": false,
   "recipe": -1,
-  "recipeName": null,
-  "running": false,
+  "recipeName": "DUST INTO SAND",
+  "condition": "Electricity",
+  "running": true,
   "progress": 0,
   "cycleSeconds": 12,
   "disconnected": false,
-  "status": "The sand output belt is full",
-  "flow": "The sand output belt is full",
-  "power": "",
+  "status": "Night: no sunlight \u00b7 No battery.",
+  "flow": "",
+  "power": "Night: no sunlight \u00b7 No battery.",
   "beltSpeed": 0.375,
   "lastMinute": {
-   "cycles": 1,
-   "outputKg": 1,
-   "effectiveSeconds": 10.9881,
+   "cycles": 0,
+   "outputKg": 0,
+   "effectiveSeconds": 0,
    "observedSeconds": 60
   },
   "pos": [
@@ -2833,6 +3014,75 @@ GET /machines/recipes
 ]
 ```
 
+### `GET /machines/history`
+
+A machine's meter, which the game keeps for every machine: its condition and rate now (and full rate), the bucket filling now, and its last closed buckets of `bucketSeconds` each, oldest first. Each sample: kg made against what it could have made, uptime and efficiency, and the seconds spent producing, short of input, blocked at its output, short of power, switched off or other.
+
+**What it's for:** Why a machine isn't making what it should, over the last minutes: starved (input), blocked (output) or unpowered (electricity).
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | int | - | The machine (GET /machines) |
+| `buckets` | int | 60 | How many closed buckets, newest last |
+
+**Example**
+
+```http
+GET /machines/history?id=280&buckets=1
+```
+
+**Answer**
+
+```json
+{
+ "id": 280,
+ "name": "Pressure chamber",
+ "condition": "Electricity",
+ "rate": 0,
+ "fullRate": 0.0833,
+ "bucketSeconds": 10,
+ "kept": 60,
+ "now": {
+  "seconds": 6.3521,
+  "actualKg": 0,
+  "potentialKg": 2.6467,
+  "uptime": 0,
+  "efficiency": 0,
+  "kgPerMinute": 0,
+  "potentialKgPerMinute": 25,
+  "secondsBy": {
+   "producing": 0,
+   "input": 0,
+   "output": 0,
+   "electricity": 6.3521,
+   "disabled": 0,
+   "other": 0
+  }
+ },
+ "buckets": [
+  {
+   "seconds": 10,
+   "actualKg": 0,
+   "potentialKg": 4.1667,
+   "uptime": 0,
+   "efficiency": 0,
+   "kgPerMinute": 0,
+   "potentialKgPerMinute": 25,
+   "secondsBy": {
+    "producing": 0,
+    "input": 0,
+    "output": 0,
+    "electricity": 10,
+    "disabled": 0,
+    "other": 0
+   }
+  }
+ ]
+}
+```
+
 ### `POST /machines/set`
 
 Switch a production machine off or on, or change its recipe, through the game's own call as the host. Leave a parameter out to keep it.
@@ -2868,7 +3118,7 @@ POST /machines/set?id=282&off=1
 
 ## Progress (LunarLink.Api)
 
-Progress (Moon Sweepers 1.1.2): research (the project running, the queue, the goods banked for it), the second phase of the game and where each player is in it, and recovery boxes (what a player dropped, waiting to be picked up).
+Progress (Moon Sweepers 1.1.2): research (the project running, the queue, the goods banked for it), milestones, the second phase of the game and where each player is in it, and recovery boxes (what a player dropped, waiting to be picked up).
 
 ### `GET /research`
 
@@ -2919,6 +3169,67 @@ GET /phases
  "players": []
 }
 ```
+
+### `GET /milestones`
+
+Milestones: every goal in the catalogue this world uses (id, metric, target, team or yours, the dollars it pays) with your progress from the game's statistics and whether it's done; the team milestones (id, name, dollars, count, active); and the goals you pinned.
+
+**What it's for:** Track milestones from a script or a phone, or see which team goals are left.
+
+**Example**
+
+```http
+GET /milestones
+```
+
+**Answer**
+
+```json
+{
+ "team": true,
+ "goals": [
+  {
+   "id": "team.dust",
+   "metric": "dust.kg",
+   "target": 25,
+   "team": true,
+   "dollars": 25,
+   "progress": 22481.3541,
+   "done": true
+  },
+  {
+   "id": "team.build",
+   "metric": "building.placed",
+   "target": 5,
+   "team": true,
+   "dollars": 10,
+   "progress": 19,
+   "done": true
+  }
+ ],
+ "teamMilestones": [
+  {
+   "id": "team.dust",
+   "name": "dust.kg",
+   "dollars": 0,
+   "count": 1344137904,
+   "active": true
+  },
+  {
+   "id": "team.build",
+   "name": "building.placed",
+   "dollars": 0,
+   "count": 1344137904,
+   "active": true
+  }
+ ],
+ "pinned": []
+}
+```
+
+**Notes**
+
+- Cut to two goals and two team milestones.
 
 ### `GET /recovery`
 
